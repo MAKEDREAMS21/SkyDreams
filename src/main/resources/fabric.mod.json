@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "skydreams",
+  "version": "${version}",
+  "name": "Skydreams",
+  "description": "Client-side Hypixel SkyBlock quality-of-life mod for Minecraft 26.2.",
+  "authors": [
+    "Miguel"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      {
+        "value": "com.skydreams.SkydreamsMod",
+        "adapter": "kotlin"
+      }
+    ]
+  },
+  "mixins": [
+    {
+      "config": "skydreams.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=25",
+    "fabric-api": "*",
+    "fabric-language-kotlin": ">=${fabric_kotlin_version}"
+  },
+  "suggests": {
+    "hypixel-mod-api": ">=1.0"
+  }
+}
