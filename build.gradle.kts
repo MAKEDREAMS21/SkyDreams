@@ -55,6 +55,10 @@ tasks.processResources {
     filesMatching("fabric.mod.json") {
         expand(props)
     }
+
+    from("data/magic_find.json") {
+        into("assets/skydreams/data")
+    }
 }
 
 java {

@@ -1,0 +1,291 @@
+{
+  "schemaVersion": 1,
+  "skyblockPatch": "0.27.3",
+  "shards": [
+    {
+      "id": "cinderbat",
+      "attributeName": "Magic Find",
+      "shardName": "Cinderbat Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Global (All Mobs)",
+      "sections": ["ALL", "FISHING", "FISHING_LAVA", "FISHING_WATER", "COMBAT", "DIANA"],
+      "matchKeywords": ["magic find", "cinderbat"]
+    },
+    {
+      "id": "giant_isopod",
+      "attributeName": "Fisher's Fortune",
+      "shardName": "Giant Isopod Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Fishing Islands",
+      "sections": ["ALL", "FISHING", "FISHING_LAVA", "FISHING_WATER"],
+      "matchKeywords": ["fisher's fortune", "fishers fortune", "giant isopod"]
+    },
+    {
+      "id": "lava_flame",
+      "attributeName": "Magmatic Fortune",
+      "shardName": "Lava Flame Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Magmatic Mobs",
+      "sections": ["ALL", "FISHING", "FISHING_LAVA"],
+      "matchKeywords": ["magmatic fortune", "lava flame"]
+    },
+    {
+      "id": "giant_water_bug",
+      "attributeName": "Aquatic Fortune",
+      "shardName": "Giant Water Bug Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Aquatic Mobs",
+      "sections": ["ALL", "FISHING", "FISHING_WATER"],
+      "matchKeywords": ["aquatic fortune", "giant water bug"]
+    },
+    {
+      "id": "billygoat",
+      "attributeName": "Frozen Fortune",
+      "shardName": "Billygoat Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Frozen Mobs (Winter SC)",
+      "sections": ["ALL", "FISHING", "FISHING_WATER"],
+      "matchKeywords": ["frozen fortune", "billygoat"]
+    },
+    {
+      "id": "minotaur",
+      "attributeName": "Mythological Fortune",
+      "shardName": "Minotaur Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Mythological Mobs",
+      "sections": ["ALL", "DIANA"],
+      "matchKeywords": ["mythological fortune", "minotaur"]
+    },
+    {
+      "id": "drowned",
+      "attributeName": "Undead Fortune",
+      "shardName": "Drowned Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Undead Mobs",
+      "sections": ["ALL", "COMBAT"],
+      "matchKeywords": ["undead fortune", "drowned"]
+    },
+    {
+      "id": "black_widow",
+      "attributeName": "Arthropod Fortune",
+      "shardName": "Black Widow Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Arthropod Mobs",
+      "sections": ["ALL", "COMBAT"],
+      "matchKeywords": ["arthropod fortune", "black widow"]
+    },
+    {
+      "id": "wild_hog",
+      "attributeName": "Animal Fortune",
+      "shardName": "Wild Hog Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Animal Mobs",
+      "sections": ["ALL", "COMBAT"],
+      "matchKeywords": ["animal fortune", "wild hog"]
+    },
+    {
+      "id": "chuckwalla",
+      "attributeName": "Subterranean Fortune",
+      "shardName": "Chuckwalla Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Subterranean Mobs",
+      "sections": ["ALL", "COMBAT"],
+      "matchKeywords": ["subterranean fortune", "chuckwalla"]
+    },
+    {
+      "id": "hideonwall",
+      "attributeName": "Arcane Fortune",
+      "shardName": "Hideonwall Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Arcane Mobs",
+      "sections": ["ALL", "COMBAT"],
+      "matchKeywords": ["arcane fortune", "hideonwall"]
+    },
+    {
+      "id": "hideyho",
+      "attributeName": "Elusive Fortune",
+      "shardName": "Hideyho Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Elusive Mobs",
+      "sections": ["ALL", "COMBAT"],
+      "matchKeywords": ["elusive fortune", "hideyho"]
+    },
+    {
+      "id": "hivethief",
+      "attributeName": "Cubic Fortune",
+      "shardName": "Hivethief Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Cubic Mobs",
+      "sections": ["ALL", "COMBAT"],
+      "matchKeywords": ["cubic fortune", "hivethief"]
+    },
+    {
+      "id": "parakeet",
+      "attributeName": "Airborne Fortune",
+      "shardName": "Parakeet Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Airborne Mobs",
+      "sections": ["ALL", "COMBAT"],
+      "matchKeywords": ["airborne fortune", "parakeet"]
+    },
+    {
+      "id": "wiki_tiki",
+      "attributeName": "Construct Fortune",
+      "shardName": "Wiki Tiki Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Construct Mobs",
+      "sections": ["ALL", "COMBAT"],
+      "matchKeywords": ["construct fortune", "wiki tiki"]
+    },
+    {
+      "id": "hewver",
+      "attributeName": "Critter Fortune",
+      "shardName": "Hewver Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Critter Mobs",
+      "sections": ["ALL", "COMBAT"],
+      "matchKeywords": ["critter fortune", "hewver"]
+    },
+    {
+      "id": "hideonfloor",
+      "attributeName": "Woodland Fortune",
+      "shardName": "Hideonfloor Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Woodland Mobs",
+      "sections": ["ALL", "COMBAT"],
+      "matchKeywords": ["woodland fortune", "hideonfloor"]
+    },
+    {
+      "id": "silkbreeze",
+      "attributeName": "Forager's Fortune",
+      "shardName": "Silkbreeze Shard",
+      "maxLevel": 10,
+      "mfPerLevel": 0.5,
+      "condition": "Foraging Islands",
+      "sections": ["ALL", "COMBAT"],
+      "matchKeywords": ["forager's fortune", "foragers fortune", "silkbreeze"]
+    }
+  ],
+  "accessoryLines": [
+    {
+      "id": "four_leaf_clover",
+      "name": "Four-leaf Clover",
+      "condition": "Global",
+      "sections": ["ALL", "FISHING", "FISHING_LAVA", "FISHING_WATER", "COMBAT", "DIANA"],
+      "tiers": [
+        { "skyblockId": "FOUR_LEAF_CLOVER", "name": "Four-leaf Clover", "magicFind": 4.0 }
+      ]
+    },
+    {
+      "id": "pulse_line",
+      "name": "Pulse Accessory Line",
+      "condition": "Global",
+      "sections": ["ALL", "FISHING", "FISHING_LAVA", "FISHING_WATER", "COMBAT", "DIANA"],
+      "tiers": [
+        { "skyblockId": "PULSE_RING", "name": "Pulse Ring", "magicFind": 0.5 },
+        { "skyblockId": "PULSE_ARTIFACT", "name": "Pulse Artifact", "magicFind": 1.0 },
+        { "skyblockId": "PULSE_RELIC", "name": "Pulse Relic", "magicFind": 1.5 },
+        { "skyblockId": "PULSE_HEIRLOOM", "name": "Pulse Heirloom", "magicFind": 2.0 }
+      ]
+    },
+    {
+      "id": "anguish_line",
+      "name": "Anguish Accessory Line",
+      "condition": "Global",
+      "sections": ["ALL", "FISHING", "FISHING_LAVA", "FISHING_WATER", "COMBAT", "DIANA"],
+      "tiers": [
+        { "skyblockId": "ANGUISH_TALISMAN", "name": "Anguish Talisman", "magicFind": 0.5 },
+        { "skyblockId": "ANGUISH_RING", "name": "Anguish Ring", "magicFind": 1.0 },
+        { "skyblockId": "ANGUISH_ARTIFACT", "name": "Anguish Artifact", "magicFind": 1.5 }
+      ]
+    },
+    {
+      "id": "beastslayers_codex",
+      "name": "Beastslayer's Codex",
+      "condition": "Global",
+      "sections": ["ALL", "FISHING", "FISHING_LAVA", "FISHING_WATER", "COMBAT", "DIANA"],
+      "tiers": [
+        { "skyblockId": "BEASTSLAYERS_CODEX", "name": "Beastslayer's Codex", "magicFind": 1.0 }
+      ]
+    },
+    {
+      "id": "odgers_tooth_line",
+      "name": "Odger's Tooth Accessory",
+      "condition": "Magmatic Mobs",
+      "sections": ["ALL", "FISHING", "FISHING_LAVA"],
+      "tiers": [
+        { "skyblockId": "ODGERS_BRONZE_TOOTH", "name": "Odger's Bronze Tooth", "magicFind": 1.0 },
+        { "skyblockId": "ODGERS_SILVER_TOOTH", "name": "Odger's Silver Tooth", "magicFind": 2.0 },
+        { "skyblockId": "ODGERS_GOLD_TOOTH", "name": "Odger's Gold Tooth", "magicFind": 3.0 },
+        { "skyblockId": "ODGERS_DIAMOND_TOOTH", "name": "Odger's Diamond Tooth", "magicFind": 4.0 }
+      ]
+    },
+    {
+      "id": "shark_tooth_line",
+      "name": "Shark Tooth Accessory",
+      "condition": "Sharks",
+      "sections": ["ALL", "FISHING", "FISHING_WATER"],
+      "tiers": [
+        { "skyblockId": "SHARK_TOOTH_TALISMAN", "name": "Shark Tooth Talisman", "magicFind": 1.0 },
+        { "skyblockId": "SHARK_TOOTH_RING", "name": "Shark Tooth Ring", "magicFind": 2.0 },
+        { "skyblockId": "SHARK_TOOTH_ARTIFACT", "name": "Shark Tooth Artifact", "magicFind": 3.0 },
+        { "skyblockId": "SHARK_TOOTH_RELIC", "name": "Shark Tooth Relic", "magicFind": 4.0 },
+        { "skyblockId": "SHARK_TOOTH_HEIRLOOM", "name": "Shark Tooth Heirloom", "magicFind": 5.0 }
+      ]
+    },
+    {
+      "id": "animal_grimoire_line",
+      "name": "PhD's Grimoire Line",
+      "condition": "Animal Mobs",
+      "sections": ["ALL", "COMBAT"],
+      "tiers": [
+        { "skyblockId": "APPLICANTS_STATEMENT", "name": "Applicant's Statement", "magicFind": 1.0 },
+        { "skyblockId": "STUDENTS_STUDIES", "name": "Student's Studies", "magicFind": 2.0 },
+        { "skyblockId": "MASTERS_THESIS", "name": "Master's Thesis", "magicFind": 3.0 },
+        { "skyblockId": "PHDS_GRIMOIRE", "name": "PhD's Grimoire", "magicFind": 4.0 }
+      ]
+    }
+  ],
+  "constants": {
+    "magicFindCap": 500,
+    "lootingMaxLevel": 7,
+    "lootingMfByLevel": [0.0, 2.5, 5.0, 7.5, 10.0, 15.0, 20.0, 25.0],
+    "beaconMaxTier": 5,
+    "beaconMfPerTier": 0.5,
+    "beaconScorchedBonus": 0.5,
+    "beaconMaxMf": 3.0,
+    "boosterCookieMf": 10.0,
+    "godPotionMf": 10.0,
+    "centuryCakeMf": 1.0,
+    "celestialMasonJarMf": 1.0,
+    "extremelyRealShurikenMf": 5.0,
+    "elizabethMaxLevel": 5,
+    "divineGiftConsumableMax": 5,
+    "dianasBookshelfMf": 1.0,
+    "necronsLadderMf": 1.0,
+    "petScoreMaxMf": 13.0,
+    "combatMaxLevel": 60,
+    "combatMaxMf": 20.0,
+    "bobbinTimeMaxMf": 20.0,
+    "magmaLordMfPerPiece": 2.5,
+    "habaneroTacticsMaxMf": 20.0,
+    "wolfFurMixinMf": 5.0
+  }
+}
