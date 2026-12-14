@@ -6,7 +6,7 @@ import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
 
-class SkydreamsScreen : Screen(Component.literal("Skydreams")) {
+class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
     private data class SidebarOption(
         val id: String,
         val label: String,
@@ -93,7 +93,7 @@ class SkydreamsScreen : Screen(Component.literal("Skydreams")) {
 
         // Title on top left
         val titleY = panelY + (headerHeight - font.lineHeight) / 2
-        graphics.text(font, "Skydreams", panelX + 12, titleY, 0xFF55FFFF.toInt(), true)
+        graphics.text(font, "SkyDreams", panelX + 12, titleY, 0xFF55FFFF.toInt(), true)
 
         // Left sidebar panel + divider
         val bodyTop = panelY + headerHeight + 1

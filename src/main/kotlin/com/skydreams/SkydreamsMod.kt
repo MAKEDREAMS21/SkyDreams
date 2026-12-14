@@ -8,7 +8,7 @@ import org.slf4j.LoggerFactory
 
 object SkydreamsMod : ClientModInitializer {
     const val MOD_ID = "skydreams"
-    const val MOD_NAME = "Skydreams"
+    const val MOD_NAME = "SkyDreams"
 
     val logger: Logger = LoggerFactory.getLogger(MOD_NAME)
 

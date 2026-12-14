@@ -40,7 +40,7 @@ object SkydreamsConfig {
             val content = Files.readString(path)
             data = json.decodeFromString<ConfigData>(content)
         } catch (e: Exception) {
-            SkydreamsMod.logger.error("Failed to load Skydreams config, using defaults.", e)
+            SkydreamsMod.logger.error("Failed to load SkyDreams config, using defaults.", e)
             data = ConfigData()
         }
     }
@@ -51,7 +51,7 @@ object SkydreamsConfig {
             Files.createDirectories(path.parent)
             Files.writeString(path, json.encodeToString(ConfigData.serializer(), data))
         } catch (e: Exception) {
-            SkydreamsMod.logger.error("Failed to save Skydreams config.", e)
+            SkydreamsMod.logger.error("Failed to save SkyDreams config.", e)
         }
     }
 }

@@ -1,7 +1,7 @@
-# Hypixel SkyBlock Safety Guidelines for Skydreams
+# Hypixel SkyBlock Safety Guidelines for SkyDreams
 
 All third-party Minecraft mods are officially **Use at Your Own Risk** on Hypixel.
-To keep Skydreams safe for players and compliant with Hypixel's modification rules, every feature in this repository must adhere to the following rules:
+To keep SkyDreams safe for players and compliant with Hypixel's modification rules, every feature in this repository must adhere to the following rules:
 
 ## Strictly Prohibited
 1. **No Automation or Macros:** Never auto-click, auto-farm, auto-fish, auto-move, auto-swap items, or automatically send chat messages / server commands. Every server action must correspond to a direct human input (1 press = 1 vanilla action).

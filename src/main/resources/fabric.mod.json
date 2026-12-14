@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "skydreams",
   "version": "${version}",
-  "name": "Skydreams",
+  "name": "SkyDreams",
   "description": "Client-side Hypixel SkyBlock quality-of-life mod for Minecraft 26.2.",
   "authors": [
     "Miguel"
