@@ -84,7 +84,10 @@ object TrackingCatalog {
                 .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
                 .append(Component.literal(chatMessage).withStyle(ChatFormatting.GRAY)),
         )
-        client.connection?.sendCommand(command)
+        val safeCommand = command.replace(Regex("[\\r\\n\\u0000§]"), "").trim().take(120)
+        if (safeCommand.startsWith("bz ") || safeCommand.startsWith("ahs ")) {
+            client.connection?.sendCommand(safeCommand)
+        }
     }
 
     private fun openBazaarSearch(query: String, neededAmount: Int? = null) {

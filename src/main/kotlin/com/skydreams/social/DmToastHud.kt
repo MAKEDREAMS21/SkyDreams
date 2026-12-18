@@ -43,6 +43,7 @@ object DmToastHud {
     const val BASE_ICON_SIZE = 16
     const val MIN_BADGE_SCALE = 0.75f
     const val MAX_BADGE_SCALE = 2.50f
+    private const val MAX_CUSTOM_WAV_BYTES = 5L * 1024L * 1024L // 5 MB safety cap for custom sounds
 
     // Handcrafted 16x16 pixel-art Speech Bubble matching Option 1 (no outer box!)
     // Legend: '.' = transparent, 'O' = dark ocean outline, 'W' = soft white, 'H' = bright specular white,
@@ -231,13 +232,13 @@ object DmToastHud {
             val font = Minecraft.getInstance().font
             val size = badgePixelSize(scale)
             val countText = if (unreadCount > 9) "9+" else "$unreadCount"
-            val cw = font.width(countText) + 5
+            val cw = (font.width(countText) + 5).coerceAtLeast(10)
             val ch = 10
             val cx = x + size - cw + 3
             val cy = (y - 2).coerceAtLeast(1)
             graphics.fill(cx, cy, cx + cw, cy + ch, 0xFFE8353E.toInt())
             graphics.outline(cx, cy, cw, ch, 0xFFFF9A9E.toInt())
-            graphics.text(font, countText, cx + 3, cy + 1, 0xFFFFFFFF.toInt(), false)
+            graphics.text(font, countText, cx + (cw - font.width(countText) + 1) / 2, cy + 1, 0xFFFFFFFF.toInt(), false)
         }
     }
 
@@ -338,10 +339,22 @@ object DmToastHud {
         val soundId = cfg.dmNotificationSound
         if (soundId.startsWith("custom:", ignoreCase = true)) {
             val fname = soundId.substringAfter(":")
-            val wavPath = soundsDir().resolve(fname)
-            if (Files.isRegularFile(wavPath)) {
-                playCustomWavAsync(wavPath, volFraction)
-                return
+            val safeFile = fname.isNotBlank() &&
+                !fname.contains('/') &&
+                !fname.contains('\\') &&
+                !fname.contains("..") &&
+                !fname.contains('\u0000') &&
+                fname.lowercase().endsWith(".wav")
+            if (safeFile) {
+                val baseDir = soundsDir().normalize()
+                val wavPath = baseDir.resolve(fname).normalize()
+                if (wavPath.startsWith(baseDir) && Files.isRegularFile(wavPath) && !Files.isSymbolicLink(wavPath)) {
+                    val sizeBytes = try { Files.size(wavPath) } catch (_: Exception) { Long.MAX_VALUE }
+                    if (sizeBytes in 1..MAX_CUSTOM_WAV_BYTES) {
+                        playCustomWavAsync(wavPath, volFraction)
+                        return
+                    }
+                }
             }
         }
 
@@ -443,7 +456,7 @@ object DmToastHud {
             graphics.fill(x + 19, y + 17, x + 24, y + 22, 0xFF0A0D14.toInt())
             graphics.fill(x + 20, y + 18, x + 23, y + 21, 0xFF55FF7F.toInt())
 
-            val headerName = if (toast.rankTag.isNotBlank()) "${toast.rankTag} ${toast.sender}" else toast.sender
+            val headerName = toast.sender
             val dmTag = toast.badgeLabel
             val dmW = font.width(dmTag) + 6
             val maxNameW = (toastW - 30 - dmW - 8).coerceAtLeast(40)
@@ -453,9 +466,14 @@ object DmToastHud {
                 headerName
             }
             graphics.text(font, trimmedName, x + 27, y + 5, toast.nameColor, true)
-            val isGuild = dmTag.startsWith("GUILD")
-            graphics.fill(x + toastW - dmW - 5, y + 4, x + toastW - 5, y + 14, if (isGuild) 0xFF4A3A14.toInt() else 0xFF1D4834.toInt())
-            graphics.text(font, dmTag, x + toastW - dmW - 2, y + 5, if (isGuild) 0xFFFFDF7A.toInt() else 0xFF7BFFBE.toInt(), false)
+            val (tagBg, tagFg) = when {
+                dmTag.startsWith("GUILD") -> 0xFF4A3A14.toInt() to 0xFFFFDF7A.toInt()
+                dmTag.startsWith("PARTY") -> 0xFF1A3A54.toInt() to 0xFF8CE8FF.toInt()
+                dmTag.startsWith("CHAT") -> 0xFF3A2256.toInt() to 0xFFE2B8FF.toInt()
+                else -> 0xFF1D4834.toInt() to 0xFF7BFFBE.toInt()
+            }
+            graphics.fill(x + toastW - dmW - 5, y + 4, x + toastW - 5, y + 14, tagBg)
+            graphics.text(font, dmTag, x + toastW - dmW - 2, y + 5, tagFg, false)
 
             var ly = y + 16
             for (seq in wrapped) {
@@ -463,7 +481,8 @@ object DmToastHud {
                 ly += font.lineHeight + 1
             }
 
-            graphics.text(font, "/sd to reply", x + toastW - font.width("/sd to reply") - 6, y + toastH - 10, 0xFF7B879E.toInt(), false)
+            val footerHint = if (dmTag.startsWith("PARTY") || dmTag.startsWith("CHAT")) "Mentioned you" else "/sd to reply"
+            graphics.text(font, footerHint, x + toastW - font.width(footerHint) - 6, y + toastH - 10, 0xFF7B879E.toInt(), false)
 
             val remainFrac = (1.0 - (elapsed.toDouble() / totalMs.toDouble())).coerceIn(0.0, 1.0)
             val barW = ((toastW - 3) * remainFrac).roundToInt()

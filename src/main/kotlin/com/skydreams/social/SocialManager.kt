@@ -75,6 +75,7 @@ data class SocialChatMessage(
     val timestamp: String,
     val rankTag: String = "",
     val mentionsMe: Boolean = false,
+    val isSystemNotice: Boolean = false,
 )
 
 /**
@@ -85,6 +86,8 @@ data class SocialChatMessage(
  */
 object SocialManager {
     private val FORMATTING_REGEX = Regex("§.")
+    private val VALID_USERNAME_REGEX = Regex("^[A-Za-z0-9_]{1,16}$")
+    private val UNSAFE_CMD_CHARS = Regex("[\\r\\n\\u0000§]")
     private val DIVIDER_REGEX = Regex("^[\\-━═_=\\s]{8,}$")
     private val FRIENDS_HEADER_REGEX = Regex("Friends\\s*\\(Page\\s*(\\d+)\\s*of\\s*(\\d+)\\)", RegexOption.IGNORE_CASE)
     private val FRIEND_ONLINE_REGEX = Regex("^(?:(\\[[^\\]]+\\])\\s*)?([A-Za-z0-9_]{1,16})\\s+is\\s+(?:currently\\s+)?in\\s+(.+)$", RegexOption.IGNORE_CASE)
@@ -126,6 +129,29 @@ object SocialManager {
 
     private val DM_REGEX = Regex("^(From|To)\\s+(?:(\\[[^\\]]+\\])\\s*)?([A-Za-z0-9_]{1,16}):\\s*(.+)$")
     private val GUILD_CHAT_REGEX = Regex("^Guild\\s*>\\s*(?:(\\[[^\\]]+\\])\\s*)?([A-Za-z0-9_]{1,16})(?:\\s*\\[[^\\]]+\\])?:\\s*(.+)$")
+    private val PARTY_CHAT_REGEX = Regex("^Party\\s*>\\s*(?:(\\[[^\\]]+\\])\\s*)?([A-Za-z0-9_]{1,16}):\\s*(.+)$")
+    // Matches real Hypixel SkyBlock & Lobby All Chat (optional timestamp, SB level, emblems before/after name, rank tag, guild tag)
+    private val ALL_CHAT_REGEX = Regex(
+        "^(?:\\[\\d{1,2}:\\d{2}(?::\\d{2})?\\]\\s*)?" +
+            "(?:\\[\\d{1,4}\\]\\s*)?" +
+            "(?:[^\\sA-Za-z0-9_\\[:]+\\s+){0,2}" +
+            "(?:(\\[[A-Z0-9+]+\\])\\s*)?" +
+            "([A-Za-z0-9_]{3,16})" +
+            "(?:\\s+[^\\sA-Za-z0-9_\\[:]+|\\s+\\[[^\\]]+\\])?\\s*:\\s+(.+)$",
+    )
+    private val DM_ERROR_PHRASES = listOf(
+        "that player is not online",
+        "you cannot message this player",
+        "player not found",
+        "you cannot message yourself",
+        "you must be friends with",
+    )
+    private val IGNORED_CHAT_TAGS = setOf("[NPC]", "[BOSS]", "[SYSTEM]", "[HYPIXEL]", "[SKYBLOCK]", "[WATCHDOG]", "[AUCTION]", "[BAZAAR]")
+    private val IGNORED_CHAT_SENDERS = setOf(
+        "tip", "note", "warning", "error", "status", "server", "lobby", "auction", "bazaar",
+        "total", "online", "offline", "members", "coins", "purse", "bits", "you", "from", "to",
+        "npc", "boss", "guild", "party", "officer", "coop", "friend", "friends", "skyblock",
+    )
 
     private val timeFormat = SimpleDateFormat("HH:mm", Locale.US)
 
@@ -202,6 +228,12 @@ object SocialManager {
 
     @Volatile
     private var lastCommandSentMs: Long = 0L
+
+    @Volatile
+    private var lastSentDmTarget: String? = null
+
+    @Volatile
+    private var lastSentDmAtMs: Long = 0L
 
     @Volatile
     private var lastFriendsRefreshMs: Long = 0L
@@ -402,39 +434,42 @@ object SocialManager {
     }
 
     fun sendDirectMessage(username: String, text: String): Boolean {
-        val clean = text.trim()
-        if (username.isBlank() || clean.isEmpty()) return false
+        val clean = UNSAFE_CMD_CHARS.replace(text, "").trim().take(180)
+        if (!VALID_USERNAME_REGEX.matches(username) || clean.isEmpty()) return false
+        lastSentDmTarget = username
+        lastSentDmAtMs = System.currentTimeMillis()
+        ensureDmTabOpen(username)
         sendInternalCommand("msg $username $clean")
         return true
     }
 
     fun sendGuildMessage(text: String): Boolean {
-        val clean = text.trim()
+        val clean = UNSAFE_CMD_CHARS.replace(text, "").trim().take(180)
         if (clean.isEmpty()) return false
         sendInternalCommand("gc $clean")
         return true
     }
 
     fun sendPartyInvite(username: String) {
-        if (username.isBlank()) return
+        if (!VALID_USERNAME_REGEX.matches(username)) return
         setNotice("Invited $username to party!")
         sendInternalCommand("p invite $username")
     }
 
     fun sendVisit(username: String) {
-        if (username.isBlank()) return
+        if (!VALID_USERNAME_REGEX.matches(username)) return
         Minecraft.getInstance().gui.setScreen(null)
         sendInternalCommand("visit $username")
     }
 
     fun sendProfileView(username: String) {
-        if (username.isBlank()) return
+        if (!VALID_USERNAME_REGEX.matches(username)) return
         Minecraft.getInstance().gui.setScreen(null)
         sendInternalCommand("pv $username")
     }
 
     fun sendRemoveFriend(username: String) {
-        if (username.isBlank()) return
+        if (!VALID_USERNAME_REGEX.matches(username)) return
         friendsMap.remove(username.lowercase())
         setNotice("Removed $username from friends.")
         sendInternalCommand("f remove $username")
@@ -539,12 +574,14 @@ object SocialManager {
     }
 
     private fun sendInternalCommand(command: String) {
+        val safe = UNSAFE_CMD_CHARS.replace(command, "").trim().take(220)
+        if (safe.isEmpty()) return
         val connection = Minecraft.getInstance().connection ?: return
         sendingInternalCommand = true
         try {
-            connection.sendCommand(command)
+            connection.sendCommand(safe)
         } catch (e: Exception) {
-            SkydreamsMod.logger.warn("Failed to send social command /{}: {}", command, e.message)
+            SkydreamsMod.logger.warn("Failed to send social command /{}: {}", safe, e.message)
         } finally {
             sendingInternalCommand = false
         }
@@ -742,6 +779,8 @@ object SocialManager {
                 val name = m.groupValues[3]
                 val body = m.groupValues[4]
                 val fromSelf = direction.equals("To", ignoreCase = true)
+                val myName = Minecraft.getInstance().player?.gameProfile?.name.orEmpty()
+                val mentionsMe = !fromSelf && matchesMention(body, myName)
                 val key = name.lowercase()
                 val nameCol = findColorForToken(spans, name) ?: 0xFF5CE1FF.toInt()
                 val list = dmHistories.computeIfAbsent(key) { CopyOnWriteArrayList() }
@@ -752,6 +791,7 @@ object SocialManager {
                     fromSelf = fromSelf,
                     timestamp = timeFormat.format(Date()),
                     rankTag = rankTag,
+                    mentionsMe = mentionsMe,
                 )
                 list += msgObj
                 while (list.size > 100) list.removeAt(0)
@@ -785,6 +825,7 @@ object SocialManager {
                             rankTag = rankTag.ifBlank { friendsMap[key]?.rankTag.orEmpty() },
                             nameColor = nameCol,
                             message = body,
+                            badgeLabel = if (mentionsMe) "DM @" else "DM",
                         )
                     }
                 } else {
@@ -857,7 +898,7 @@ object SocialManager {
                     val myName = Minecraft.getInstance().player?.gameProfile?.name.orEmpty()
                     val fromSelf = myName.isNotBlank() && name.equals(myName, ignoreCase = true)
                     val col = findColorForToken(spans, name) ?: 0xFF55FF7F.toInt()
-                    val mentionsMe = !fromSelf && myName.isNotBlank() && containsMention(body, myName)
+                    val mentionsMe = !fromSelf && matchesMention(body, myName)
                     recordPlayerMeta(name, rankTag = rankTag, nameColor = col, seenOnlineNow = true, now = now)
                     guildChatHistory += SocialChatMessage(
                         sender = name,
@@ -871,7 +912,7 @@ object SocialManager {
                     while (guildChatHistory.size > 150) guildChatHistory.removeAt(0)
                     if (!fromSelf) {
                         unreadGuildCount++
-                        if (mentionsMe && !viewingGuildChat) {
+                        if (mentionsMe && !viewingGuildChat && SkydreamsConfig.data.mentionGuildEnabled) {
                             unreadGuildMentions++
                             DmToastHud.push(
                                 sender = name,
@@ -884,6 +925,103 @@ object SocialManager {
                         }
                     }
                     return true
+                }
+            }
+        }
+
+        // 3b. Live Party Chat & All/Public Chat @mention / custom trigger word alerts (never hidden from chat!)
+        val myName = Minecraft.getInstance().player?.gameProfile?.name.orEmpty()
+        for (line in lines) {
+            PARTY_CHAT_REGEX.matchEntire(line)?.let { m ->
+                val rankTag = m.groupValues[1].trim()
+                val name = m.groupValues[2]
+                val body = m.groupValues[3]
+                val fromSelf = myName.isNotBlank() && name.equals(myName, ignoreCase = true)
+                if (!fromSelf && SkydreamsConfig.data.mentionPartyEnabled && matchesMention(body, myName)) {
+                    val col = findColorForToken(spans, name) ?: 0xFF5CE1FF.toInt()
+                    DmToastHud.push(
+                        sender = name,
+                        rankTag = rankTag,
+                        nameColor = col,
+                        message = body,
+                        badgeLabel = "PARTY @",
+                        accentColor = 0xFF5CE1FF.toInt(),
+                    )
+                }
+                return true
+            }
+        }
+
+        // 3c. Live Hypixel DM rejection notice (e.g. "That player is not online!") shown directly inside the DM feed!
+        val recentDmTarget = lastSentDmTarget
+        if (!recentDmTarget.isNullOrBlank() && (now - lastSentDmAtMs) <= 4_500L) {
+            for (line in lines) {
+                val lowerLine = line.lowercase()
+                if (DM_ERROR_PHRASES.any { it in lowerLine }) {
+                    val key = recentDmTarget.lowercase()
+                    val list = dmHistories.computeIfAbsent(key) { CopyOnWriteArrayList() }
+                    list += SocialChatMessage(
+                        sender = "Notice",
+                        senderColor = 0xFFFF5F5F.toInt(),
+                        content = line,
+                        fromSelf = false,
+                        timestamp = timeFormat.format(Date()),
+                        isSystemNotice = true,
+                    )
+                    while (list.size > 100) list.removeAt(0)
+                    if ("not online" in lowerLine) {
+                        friendsMap[key]?.let { prev ->
+                            friendsMap[key] = prev.copy(
+                                presence = SocialPresence.OFFLINE,
+                                location = "Offline",
+                                lastUpdatedMs = now,
+                            )
+                        }
+                    }
+                    lastSentDmAtMs = 0L
+                    return true
+                }
+            }
+        }
+
+        // 3d. All/Public Chat @mention & trigger word alerts (NOT gated by stale inFriendsBlock/inGuildBlock!)
+        if (SkydreamsConfig.data.mentionAllChatEnabled && !cleanFull.contains("●")) {
+            for (line in lines) {
+                if (line.startsWith("Guild >", ignoreCase = true) ||
+                    line.startsWith("Party >", ignoreCase = true) ||
+                    line.startsWith("Officer >", ignoreCase = true) ||
+                    line.startsWith("Co-op >", ignoreCase = true) ||
+                    line.startsWith("Friend >", ignoreCase = true) ||
+                    line.startsWith("From ", ignoreCase = true) ||
+                    line.startsWith("To ", ignoreCase = true) ||
+                    FRIENDS_HEADER_REGEX.containsMatchIn(line) ||
+                    FRIEND_ONLINE_REGEX.matches(line) ||
+                    FRIEND_OFFLINE_REGEX.matches(line) ||
+                    GUILD_NAME_REGEX.matches(line) ||
+                    GUILD_TOTAL_REGEX.matches(line) ||
+                    GUILD_ONLINE_REGEX.matches(line) ||
+                    GUILD_OFFLINE_REGEX.matches(line)
+                ) {
+                    continue
+                }
+                ALL_CHAT_REGEX.matchEntire(line)?.let { m ->
+                    val rankTag = m.groupValues[1].trim()
+                    val name = m.groupValues[2]
+                    val body = m.groupValues[3]
+                    if (rankTag.uppercase() in IGNORED_CHAT_TAGS) return@let
+                    if (name.lowercase() in IGNORED_CHAT_SENDERS) return@let
+                    val fromSelf = myName.isNotBlank() && name.equals(myName, ignoreCase = true)
+                    if (!fromSelf && matchesMention(body, myName)) {
+                        val col = findColorForToken(spans, name) ?: 0xFFD49BFF.toInt()
+                        DmToastHud.push(
+                            sender = name,
+                            rankTag = rankTag,
+                            nameColor = col,
+                            message = body,
+                            badgeLabel = "CHAT @",
+                            accentColor = 0xFFC882FF.toInt(),
+                        )
+                    }
                 }
             }
         }
@@ -1232,7 +1370,8 @@ object SocialManager {
                 (q.isEmpty() ||
                     f.username.contains(q, ignoreCase = true) ||
                     f.location.contains(q, ignoreCase = true) ||
-                    f.rankTag.contains(q, ignoreCase = true))
+                    nicknameFor(f.username).contains(q, ignoreCase = true) ||
+                    noteFor(f.username).contains(q, ignoreCase = true))
         }
 
         return when (sortMode) {
@@ -1275,7 +1414,8 @@ object SocialManager {
                 (q.isEmpty() ||
                     m.username.contains(q, ignoreCase = true) ||
                     m.guildRank.contains(q, ignoreCase = true) ||
-                    m.rankTag.contains(q, ignoreCase = true))
+                    nicknameFor(m.username).contains(q, ignoreCase = true) ||
+                    noteFor(m.username).contains(q, ignoreCase = true))
         }
         return when (sortMode) {
             SocialSortMode.ALPHABETICAL -> filtered.sortedBy { it.username.lowercase() }
@@ -1417,8 +1557,43 @@ object SocialManager {
         activeDmTarget = username
     }
 
-    private fun containsMention(text: String, myName: String): Boolean {
-        val escaped = Regex.escape(myName)
+    fun nicknameFor(username: String): String =
+        SocialProfile.data.players[username.lowercase()]?.nickname.orEmpty()
+
+    fun setNickname(username: String, rawNickname: String) {
+        val clean = rawNickname.trim().take(20)
+        val meta = SocialProfile.getOrCreateMeta(username)
+        if (meta.username.isBlank()) meta.username = username
+        meta.nickname = clean
+        SocialProfile.save()
+        setNotice(if (clean.isNotEmpty()) "Set nickname for $username" else "Cleared nickname for $username")
+    }
+
+    fun noteFor(username: String): String =
+        SocialProfile.data.players[username.lowercase()]?.note.orEmpty()
+
+    fun setNote(username: String, rawNote: String) {
+        val clean = rawNote.trim().take(80)
+        val meta = SocialProfile.getOrCreateMeta(username)
+        if (meta.username.isBlank()) meta.username = username
+        meta.note = clean
+        SocialProfile.save()
+        setNotice(if (clean.isNotEmpty()) "Saved note for $username" else "Cleared note for $username")
+    }
+
+    private fun matchesMention(text: String, myName: String): Boolean {
+        if (myName.isNotBlank() && containsMention(text, myName)) return true
+        val rawCustom = SkydreamsConfig.data.customMentionWords
+        if (rawCustom.isBlank()) return false
+        for (token in rawCustom.split(',', ';')) {
+            val word = token.trim()
+            if (word.length >= 2 && containsMention(text, word)) return true
+        }
+        return false
+    }
+
+    private fun containsMention(text: String, keyword: String): Boolean {
+        val escaped = Regex.escape(keyword)
         return Regex("(?i)(?:^|[^A-Za-z0-9_])@?$escaped(?:$|[^A-Za-z0-9_])").containsMatchIn(text)
     }
 

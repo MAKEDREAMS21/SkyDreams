@@ -118,7 +118,8 @@ object UpdateChecker {
 
                     if (stream == UpdateStream.FULL && isPre) continue
 
-                    val htmlUrl = obj["html_url"]?.jsonPrimitive?.content?.trim().orEmpty().ifBlank { RELEASES_URL }
+                    val rawHtmlUrl = obj["html_url"]?.jsonPrimitive?.content?.trim().orEmpty()
+                    val htmlUrl = if (isTrustedRepoUrl(rawHtmlUrl)) rawHtmlUrl else RELEASES_URL
                     if (bestVer == null || compareVersions(cleanVer, bestVer) > 0) {
                         bestVer = cleanVer
                         bestUrl = htmlUrl
@@ -156,7 +157,27 @@ object UpdateChecker {
         }
     }
 
+    /**
+     * Strict allowlist: only permits HTTPS links directly under the official SkyDreams GitHub repo.
+     */
+    private fun isTrustedRepoUrl(url: String): Boolean {
+        if (url.isBlank() || url.contains("..")) return false
+        return try {
+            val uri = URI.create(url)
+            val path = uri.path ?: return false
+            uri.scheme.equals("https", ignoreCase = true) &&
+                uri.host.equals("github.com", ignoreCase = true) &&
+                (path == "/MAKEDREAMS21/SkyDreams" || path.startsWith("/MAKEDREAMS21/SkyDreams/"))
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun openUrl(url: String) {
+        if (!isTrustedRepoUrl(url)) {
+            SkydreamsMod.logger.warn("Blocked untrusted URL open request: {}", url)
+            return
+        }
         try {
             Util.getPlatform().openUri(url)
         } catch (e: Exception) {

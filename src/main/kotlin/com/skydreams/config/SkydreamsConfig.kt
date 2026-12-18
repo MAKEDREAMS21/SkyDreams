@@ -31,6 +31,10 @@ data class ConfigData(
     var interceptSocialCommands: Boolean = true,
     var dmNotificationsEnabled: Boolean = true,
     var dmPingSoundEnabled: Boolean = true,
+    var mentionGuildEnabled: Boolean = true,
+    var mentionPartyEnabled: Boolean = true,
+    var mentionAllChatEnabled: Boolean = true,
+    var customMentionWords: String = "", // Comma-separated extra trigger words (IGN is always matched automatically)
     var dmNotificationVolume: Int = 65, // 0..100 (%)
     var dmNotificationDurationSec: Int = 6, // 2..15 seconds
     var dmNotificationSound: String = "PLING", // Built-in preset or "custom:<file.wav>"
@@ -39,6 +43,13 @@ data class ConfigData(
     var dmBadgeX: Int = -1, // -1 = auto default position
     var dmBadgeY: Int = -1,
     var dmBadgeScale: Float = 1.25f, // 0.75f .. 2.5f zoom scale
+    // Remembered open/closed states for collapsible sections & sidebar trees (default closed!)
+    var aboutCreditsExpanded: Boolean = false,
+    var settingsDataExpanded: Boolean = false,
+    var sidebarTrackingExpanded: Boolean = false,
+    var sidebarTrackingFishingExpanded: Boolean = false,
+    var sidebarMagicFindExpanded: Boolean = false,
+    var sidebarMagicFindFishingExpanded: Boolean = false,
     // Modern GUI customization (Settings -> GUI)
     var backgroundOpacity: Int = 72, // 20..100 (%)
     var backgroundColorRgb: Int = 0x0E1118, // Base RGB tint (default Midnight)

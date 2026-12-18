@@ -22,6 +22,8 @@ data class CachedPlayerMeta(
     var skyblockLevel: Int = -1,
     var lastSeenOnlineMs: Long = 0L,
     var friendsForText: String = "",
+    var nickname: String = "",
+    var note: String = "",
 )
 
 @Serializable

@@ -2,6 +2,31 @@
 
 All notable changes to **SkyDreams** will be documented in this file.
 
+## [0.4.0-beta.2] - 2026-12-18
+### Added
+- **Universal Multi-Channel Chat `@Mention` & Custom Trigger Words:**
+  - Automatically detects the logged-in player's Minecraft username (`IGN` or `@IGN`) across **DMs** (mint `DM` / `DM @`), **Guild** (gold `GUILD @`), **Party** (sky-blue `PARTY @`), and **All Chat** (purple `CHAT @`), scanning only real player chat messages and ignoring self and Hypixel system/`[NPC]`/`[BOSS]` lines.
+  - Added individual **`Guild @`**, **`Party @`**, and **`All @`** toggles plus a **`Trigger Words (IGN auto)`** input in **Settings ➜ Social** so any player can add comma-separated nicknames or keywords alongside their automatic IGN.
+- **Separate Personal `Nickname` & `Note` per Player:**
+  - Added dedicated **Nickname** (`Nick` button / right-click **`✎ Set Nickname`**) displayed cleanly inline next to the player's name on the roster and chat header (`Name (Nickname)`).
+  - Added dedicated **Personal Note** (`Note` button / right-click **`☰ Add Note`**, up to 80 chars) shown via a subtle golden `✎` marker and hover tooltip without taking extra chat height. Both Nickname and Note are saved in `config/skydreams_social.json` and searchable from the top `Search...` bar.
+- **RFU + Hypixel Emote Picker (`☺`) & Live `:shortcode` Autocomplete:**
+  - Added an **`☺` Emoji Picker** button beside the Social chat input plus live `:shortcode` autocomplete with rendered preview (`Up` / `Down` + `Tab` or click to insert).
+  - Automatically integrates with **RiccioFishingUtils (`rfu`)** when installed to display and autocomplete all loaded RFU pixel-art emotes in full color, alongside a scrollable **Hypixel** tab containing all 28 official Hypixel chat emotes.
+- **Offline DM Warnings:**
+  - Displays a red **`⚠ That player is not online!`** (or rejection) notice directly inside the friend's DM chat feed when Hypixel rejects a DM and updates their status to Offline, plus an offline hint inside the chat input box before typing.
+- **Persistent Collapsible Memory:**
+  - **`> SkyDreams Data & Scan Cache`**, **`> Used Software & Data`**, and all sidebar expandable trees (**`Tracking`**, **`Magic Find`**, **`Fishing`**) now default to **closed** and remember their open/closed state in `config/skydreams.json`.
+- **Security Hardening, `SECURITY.md` & Reproducible GitHub Actions Builds:**
+  - Added strict `https://github.com/MAKEDREAMS21/SkyDreams` URL allowlisting in `UpdateChecker`, path-traversal/symlink/5 MB size guards on custom `.wav` sounds, and strict `[A-Za-z0-9_]{1,16}` username & control-character sanitization on all outgoing commands.
+  - Added `.github/workflows/build.yml` (automated Java 25 Fabric CI builds with SHA-256 checksums) and `SECURITY.md` documenting every read-only HTTPS endpoint and security guarantee.
+
+### Improved & Fixed
+- Fixed **All Chat `@mention`** detection being blocked after opening `/fl` or `/guild list` and expanded parsing for SkyBlock emblems (`♲`, `⚔`, `✿`, etc.), rank tags, and guild tags.
+- Removed `[VIP]` / `[MVP+]` / `[MVP++]` text tags from the Social roster, headers, and popups — keeping clean, uniform **Hypixel rank colors** only.
+- Fixed top Social tab red corner badge alignment (never overlapping `)` or adjacent tabs) and dead-centered all unread badge numbers.
+- Removed the duplicate bottom-left `SkyDreams` sidebar watermark.
+
 ## [0.4.0-beta.1] - 2026-12-18
 ### Added
 - **Steam-Style `Social` Overlay (Friends, Favorites, Guild, Groups & Live Chat):**

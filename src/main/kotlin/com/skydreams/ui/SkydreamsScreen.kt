@@ -15,9 +15,11 @@ import com.skydreams.magicfind.MagicFindScanner
 import com.skydreams.magicfind.MagicFindSection
 import com.skydreams.magicfind.MagicFindUpgrade
 import com.skydreams.social.DmToastHud
+import com.skydreams.social.EmojiEntry
 import com.skydreams.social.FriendEntry
 import com.skydreams.social.GuildMemberEntry
 import com.skydreams.social.SocialChatMessage
+import com.skydreams.social.SocialEmojis
 import com.skydreams.social.SocialGroup
 import com.skydreams.social.SocialManager
 import com.skydreams.social.SocialPresence
@@ -81,6 +83,11 @@ class SkydreamsScreen(
         DATA_SCANS,
         SOCIAL,
         GUI,
+    }
+
+    private enum class SocialEditMode {
+        NICKNAME,
+        NOTE,
     }
 
     private data class SidebarItem(
@@ -147,12 +154,54 @@ class SkydreamsScreen(
 
     private var activeMfSection: MagicFindSection = MagicFindSection.ALL
     private var activeTrackingSection: TrackingSection = TrackingSection.ALL
-    private var trackingExpanded: Boolean = false
-    private var trackingFishingExpanded: Boolean = false
-    private var magicFindExpanded: Boolean = false
-    private var fishingExpanded: Boolean = false
-    private var aboutCreditsExpanded: Boolean = true
-    private var settingsDataExpanded: Boolean = true
+    private var trackingExpanded: Boolean
+        get() = SkydreamsConfig.data.sidebarTrackingExpanded
+        set(value) {
+            if (SkydreamsConfig.data.sidebarTrackingExpanded != value) {
+                SkydreamsConfig.data.sidebarTrackingExpanded = value
+                SkydreamsConfig.save()
+            }
+        }
+    private var trackingFishingExpanded: Boolean
+        get() = SkydreamsConfig.data.sidebarTrackingFishingExpanded
+        set(value) {
+            if (SkydreamsConfig.data.sidebarTrackingFishingExpanded != value) {
+                SkydreamsConfig.data.sidebarTrackingFishingExpanded = value
+                SkydreamsConfig.save()
+            }
+        }
+    private var magicFindExpanded: Boolean
+        get() = SkydreamsConfig.data.sidebarMagicFindExpanded
+        set(value) {
+            if (SkydreamsConfig.data.sidebarMagicFindExpanded != value) {
+                SkydreamsConfig.data.sidebarMagicFindExpanded = value
+                SkydreamsConfig.save()
+            }
+        }
+    private var fishingExpanded: Boolean
+        get() = SkydreamsConfig.data.sidebarMagicFindFishingExpanded
+        set(value) {
+            if (SkydreamsConfig.data.sidebarMagicFindFishingExpanded != value) {
+                SkydreamsConfig.data.sidebarMagicFindFishingExpanded = value
+                SkydreamsConfig.save()
+            }
+        }
+    private var aboutCreditsExpanded: Boolean
+        get() = SkydreamsConfig.data.aboutCreditsExpanded
+        set(value) {
+            if (SkydreamsConfig.data.aboutCreditsExpanded != value) {
+                SkydreamsConfig.data.aboutCreditsExpanded = value
+                SkydreamsConfig.save()
+            }
+        }
+    private var settingsDataExpanded: Boolean
+        get() = SkydreamsConfig.data.settingsDataExpanded
+        set(value) {
+            if (SkydreamsConfig.data.settingsDataExpanded != value) {
+                SkydreamsConfig.data.settingsDataExpanded = value
+                SkydreamsConfig.save()
+            }
+        }
     private var statusFilter: StatusFilter = StatusFilter.ALL
     private var upgradeSortMode: UpgradeSortMode = UpgradeSortMode.COINS_PER_MF
     private var upgradeStatMode: UpgradeStatMode = UpgradeStatMode.MAGIC_FIND
@@ -163,6 +212,22 @@ class SkydreamsScreen(
     private var searchBox: EditBox? = null
     private var socialChatBox: EditBox? = null
     private var newGroupBox: EditBox? = null
+    private var customMentionBox: EditBox? = null
+    private var noteEditBox: EditBox? = null
+    private var editingNoteTarget: String? = null
+    private var editingFieldMode: SocialEditMode = SocialEditMode.NICKNAME
+
+    // Emoji picker & live :shortcode autocomplete popup state
+    private var emojiPickerOpen: Boolean = false
+    private var emojiPickerHypixelTab: Boolean = !SocialEmojis.isRfuInstalled
+    private var emojiPickerScrollRow: Int = 0
+    private var emojiPickerMaxScrollRow: Int = 0
+    private var emojiSuggestIndex: Int = 0
+    private var emojiPopupBounds: IntArray = intArrayOf(0, 0, 0, 0)
+    private val emojiPopupRegions = mutableListOf<ClickRegion>()
+    private var socialInputLeft: Int = 0
+    private var socialInputTop: Int = 0
+    private var socialInputRight: Int = 0
     private var socialChatScrollOffset: Int = 0
     private var socialChatPaneLeft: Int = 0
     private var socialChatPaneTop: Int = 0
@@ -286,6 +351,41 @@ class SkydreamsScreen(
             visible = false
         }
         newGroupBox = addRenderableWidget(groupBox)
+
+        val mentionBox = EditBox(
+            font,
+            panelX + sidebarWidth + 140,
+            panelY + headerHeight + 100,
+            180,
+            16,
+            Component.literal("CustomMentions"),
+        ).apply {
+            setMaxLength(80)
+            setHint(Component.literal("e.g. nick, alias (IGN auto)"))
+            value = SkydreamsConfig.data.customMentionWords
+            setResponder { text ->
+                if (SkydreamsConfig.data.customMentionWords != text) {
+                    SkydreamsConfig.data.customMentionWords = text
+                    SkydreamsConfig.save()
+                }
+            }
+            visible = false
+        }
+        customMentionBox = addRenderableWidget(mentionBox)
+
+        val noteBox = EditBox(
+            font,
+            panelX + sidebarWidth + 200,
+            panelY + headerHeight + 80,
+            130,
+            15,
+            Component.literal("PlayerNote"),
+        ).apply {
+            setMaxLength(80)
+            setHint(Component.literal("Set nickname or note..."))
+            visible = false
+        }
+        noteEditBox = addRenderableWidget(noteBox)
     }
 
     fun switchToSocial(subTab: SocialSubTab) {
@@ -711,6 +811,14 @@ class SkydreamsScreen(
         searchBox?.visible = !showTutorialOverlay
         socialChatBox?.visible = !showTutorialOverlay && activeTab == MainTab.SOCIAL
         newGroupBox?.visible = !showTutorialOverlay && activeTab == MainTab.SOCIAL && activeSocialTab == SocialSubTab.GROUPS
+        customMentionBox?.visible = !showTutorialOverlay && activeTab == MainTab.SETTINGS && settingsSubTab == SettingsSubTab.SOCIAL
+        if (showTutorialOverlay || activeTab != MainTab.SOCIAL) {
+            editingNoteTarget = null
+            noteEditBox?.visible = false
+            emojiPickerOpen = false
+        } else if (editingNoteTarget == null) {
+            noteEditBox?.visible = false
+        }
 
         if (showTutorialOverlay) {
             renderTutorialOverlay(graphics, panelX + 14, bodyTop + 10, panelX + panelWidth - 14, bodyBottom - 10, mouseX, mouseY)
@@ -820,12 +928,6 @@ class SkydreamsScreen(
             itemY += itemH + 2
         }
 
-        // Subtle watermark bottom-left of sidebar in Modern mode (like SkyHanni's corner tag)
-        if (isModern) {
-            val tag = "SkyDreams"
-            graphics.text(font, tag, panelX + 10, bodyBottom - 12, 0x66C8D4EA, false)
-        }
-
         // Right content area
         val contentLeft = panelX + sidebarWidth + 10
         val contentRight = panelX + panelWidth - 10
@@ -843,6 +945,13 @@ class SkydreamsScreen(
 
         // Render child widgets (search EditBox, Social chat box, New group box)
         super.extractRenderState(graphics, mouseX, mouseY, delta)
+
+        // Render Emoji Picker OR live :shortcode Autocomplete popup ON TOP of chat feed!
+        emojiPopupRegions.clear()
+        emojiPopupBounds = intArrayOf(0, 0, 0, 0)
+        if (!showTutorialOverlay && activeTab == MainTab.SOCIAL && socialChatBox?.visible == true) {
+            renderEmojiOverlay(graphics, mouseX, mouseY)
+        }
 
         // Render floating Steam-style right-click context menu ON TOP of everything!
         contextMenuRegions.clear()
@@ -1183,7 +1292,7 @@ class SkydreamsScreen(
             socialChatScrollOffset = 0
             SocialManager.autoRefreshFriendsIfStale()
         }
-        tx = favEndX + 5
+        tx = favEndX + 9
 
         val onlineFriends = SocialManager.onlineFriendCount()
         val friendsLabel = if (SocialManager.friendsLoaded) "Friends ($onlineFriends)" else "Friends"
@@ -1203,7 +1312,7 @@ class SkydreamsScreen(
             socialChatScrollOffset = 0
             SocialManager.autoRefreshFriendsIfStale()
         }
-        tx = friendsEndX + 5
+        tx = friendsEndX + 9
 
         val onlineGuild = SocialManager.onlineGuildCount()
         val guildLabel = if (SocialManager.guildLoaded) "Guild ($onlineGuild)" else "Guild"
@@ -1224,7 +1333,7 @@ class SkydreamsScreen(
             socialChatScrollOffset = 0
             if (!SocialManager.guildLoaded) SocialManager.requestGuildList(false)
         }
-        tx = guildEndX + 5
+        tx = guildEndX + 9
 
         val grpCount = SocialManager.groups().size
         val groupsLabel = if (grpCount > 0) "Groups ($grpCount)" else "Groups"
@@ -1415,26 +1524,53 @@ class SkydreamsScreen(
             nx += font.width("★") + 2
         }
 
-        val displayName = if (friend.rankTag.isNotBlank()) "${friend.rankTag} ${friend.username}" else friend.username
-        val nameMaxW = (left + rowW - nx - unreadBadgeW - lvlW - 3).coerceAtLeast(24)
-        val trimmedName = trimToWidth(displayName, nameMaxW)
+        val displayName = friend.username
+        val nick = SocialManager.nicknameFor(friend.username)
+        val note = SocialManager.noteFor(friend.username)
+        val noteMarkW = if (note.isNotBlank()) font.width(" ✎") else 0
+        val availNameW = (left + rowW - nx - unreadBadgeW - lvlW - noteMarkW - 3).coerceAtLeast(24)
+        val trimmedName = trimToWidth(displayName, availNameW)
         graphics.text(font, trimmedName, nx, rowY + 4, friend.nameColor, isModern)
 
+        var afterNameX = nx + font.width(trimmedName)
+        if (nick.isNotBlank()) {
+            val remForNick = (left + rowW - afterNameX - unreadBadgeW - lvlW - noteMarkW - 4)
+            if (remForNick >= 20) {
+                val nickDisplay = trimToWidth(" ($nick)", remForNick)
+                graphics.text(font, nickDisplay, afterNameX, rowY + 4, 0xFF9AA7BE.toInt(), false)
+                afterNameX += font.width(nickDisplay)
+            }
+        }
+        if (note.isNotBlank()) {
+            if (afterNameX + noteMarkW <= left + rowW - unreadBadgeW - lvlW - 2) {
+                graphics.text(font, " ✎", afterNameX, rowY + 4, 0xFFE6C873.toInt(), false)
+                afterNameX += noteMarkW
+            }
+        }
+        if (hovered && (nick.isNotBlank() || note.isNotBlank())) {
+            val lines = mutableListOf<Component>()
+            val title = if (nick.isNotBlank()) "${friend.username} ($nick)" else friend.username
+            lines += Component.literal(title).withStyle { it.withColor(friend.nameColor and 0xFFFFFF) }
+            if (note.isNotBlank()) {
+                lines += Component.literal("Note: $note").withStyle(ChatFormatting.GRAY)
+            }
+            pendingTooltip = lines
+        }
+
         if (lvlText.isNotEmpty()) {
-            val lx = nx + font.width(trimmedName)
-            if (lx + lvlW <= left + rowW - unreadBadgeW - 2) {
-                graphics.text(font, lvlText, lx, rowY + 4, 0xFF5CE1FF.toInt(), false)
+            if (afterNameX + lvlW <= left + rowW - unreadBadgeW - 2) {
+                graphics.text(font, lvlText, afterNameX, rowY + 4, 0xFF5CE1FF.toInt(), false)
             }
         }
 
         if (unread > 0) {
-            val bw = (font.width(unreadText) + 6).coerceAtLeast(13)
-            val bh = 12
+            val bw = (font.width(unreadText) + 5).coerceAtLeast(11)
+            val bh = 11
             val bx = left + rowW - bw - 4
             val by = rowY + (rowH - bh) / 2
             graphics.fill(bx, by, bx + bw, by + bh, 0xFFE63946.toInt())
             graphics.outline(bx, by, bw, bh, 0xFFFF8A93.toInt())
-            graphics.text(font, unreadText, bx + (bw - font.width(unreadText)) / 2, by + 2, 0xFFFFFFFF.toInt(), true)
+            graphics.text(font, unreadText, bx + (bw - font.width(unreadText) + 1) / 2, by + 2, 0xFFFFFFFF.toInt(), false)
         }
 
         // Second line: live location when online, or exact Hypixel "Offline — 3d 20h ago" when offline!
@@ -1804,13 +1940,38 @@ class SkydreamsScreen(
                         graphics.text(font, "★", gx, rowY + 7, 0xFFFFD155.toInt(), false)
                         gx += font.width("★") + 2
                     }
-                    val displayName = if (member.rankTag.isNotBlank()) "${member.rankTag} ${member.username}" else member.username
+                    val displayName = member.username
+                    val nick = SocialManager.nicknameFor(member.username)
+                    val note = SocialManager.noteFor(member.username)
+                    val noteMarkW = if (note.isNotBlank()) font.width(" ✎") else 0
                     val lvlText = if (member.skyblockLevel > 0) " [${member.skyblockLevel}]" else ""
                     val lvlW = if (lvlText.isNotEmpty()) font.width(lvlText) else 0
-                    val trimmed = trimToWidth(displayName, (left + rowW - gx - lvlW - 3).coerceAtLeast(24))
+                    val trimmed = trimToWidth(displayName, (left + rowW - gx - lvlW - noteMarkW - 3).coerceAtLeast(24))
                     graphics.text(font, trimmed, gx, rowY + 7, member.nameColor, isModern)
-                    if (lvlText.isNotEmpty()) {
-                        graphics.text(font, lvlText, gx + font.width(trimmed), rowY + 7, 0xFF5CE1FF.toInt(), false)
+                    var afterGx = gx + font.width(trimmed)
+                    if (nick.isNotBlank()) {
+                        val rem = left + rowW - afterGx - lvlW - noteMarkW - 4
+                        if (rem >= 20) {
+                            val nickDisp = trimToWidth(" ($nick)", rem)
+                            graphics.text(font, nickDisp, afterGx, rowY + 7, 0xFF9AA7BE.toInt(), false)
+                            afterGx += font.width(nickDisp)
+                        }
+                    }
+                    if (note.isNotBlank() && afterGx + noteMarkW <= left + rowW - lvlW - 2) {
+                        graphics.text(font, " ✎", afterGx, rowY + 7, 0xFFE6C873.toInt(), false)
+                        afterGx += noteMarkW
+                    }
+                    if (hovered && (nick.isNotBlank() || note.isNotBlank())) {
+                        val lines = mutableListOf<Component>()
+                        val title = if (nick.isNotBlank()) "${member.username} ($nick)" else member.username
+                        lines += Component.literal(title).withStyle { it.withColor(member.nameColor and 0xFFFFFF) }
+                        if (note.isNotBlank()) {
+                            lines += Component.literal("Note: $note").withStyle(ChatFormatting.GRAY)
+                        }
+                        pendingTooltip = lines
+                    }
+                    if (lvlText.isNotEmpty() && afterGx + lvlW <= left + rowW - 2) {
+                        graphics.text(font, lvlText, afterGx, rowY + 7, 0xFF5CE1FF.toInt(), false)
                     }
 
                     if (visBottom > visTop) {
@@ -1873,6 +2034,24 @@ class SkydreamsScreen(
         }
         entries += MenuAction(if (fav) "★ Unfavorite" else "★ Add Favorite", 0xFFFFD155.toInt()) {
             SocialManager.toggleFavorite(target)
+        }
+        val existingNick = SocialManager.nicknameFor(target)
+        entries += MenuAction(if (existingNick.isNotBlank()) "✎ Edit Nickname" else "✎ Set Nickname", 0xFF9CD8FF.toInt()) {
+            if (contextMenuIsGuild) {
+                selectedGuildMemberName = target
+                startEditingField(target, SocialEditMode.NICKNAME, switchToDm = false)
+            } else {
+                startEditingField(target, SocialEditMode.NICKNAME, switchToDm = true)
+            }
+        }
+        val existingNote = SocialManager.noteFor(target)
+        entries += MenuAction(if (existingNote.isNotBlank()) "☰ Edit Note" else "☰ Add Note", 0xFFFFE082.toInt()) {
+            if (contextMenuIsGuild) {
+                selectedGuildMemberName = target
+                startEditingField(target, SocialEditMode.NOTE, switchToDm = false)
+            } else {
+                startEditingField(target, SocialEditMode.NOTE, switchToDm = true)
+            }
         }
 
         for (g in groups) {
@@ -1963,16 +2142,48 @@ class SkydreamsScreen(
         }
     }
 
+    private fun startEditingField(username: String, mode: SocialEditMode, switchToDm: Boolean) {
+        if (switchToDm) {
+            selectedFriendName = username
+            SocialManager.ensureDmTabOpen(username)
+            if (activeSocialTab == SocialSubTab.GUILD) activeSocialTab = SocialSubTab.FRIENDS
+        }
+        editingNoteTarget = username
+        editingFieldMode = mode
+        noteEditBox?.let { box ->
+            box.setMaxLength(if (mode == SocialEditMode.NICKNAME) 20 else 80)
+            box.setHint(
+                Component.literal(
+                    if (mode == SocialEditMode.NICKNAME) "Nickname (e.g. Xico)..." else "Personal note (e.g. M7 Tank)...",
+                ),
+            )
+            box.value = if (mode == SocialEditMode.NICKNAME) SocialManager.nicknameFor(username) else SocialManager.noteFor(username)
+            box.visible = true
+            setFocused(box)
+        }
+    }
+
+    private fun commitNoteEdit() {
+        val target = editingNoteTarget ?: return
+        val raw = noteEditBox?.value.orEmpty()
+        when (editingFieldMode) {
+            SocialEditMode.NICKNAME -> SocialManager.setNickname(target, raw)
+            SocialEditMode.NOTE -> SocialManager.setNote(target, raw)
+        }
+        editingNoteTarget = null
+        noteEditBox?.visible = false
+    }
+
     private fun drawCornerBadge(graphics: GuiGraphicsExtractor, tabRightX: Int, tabTopY: Int, count: Int) {
         if (count <= 0) return
         val label = if (count > 9) "9+" else "$count"
-        val bw = (font.width(label) + 4).coerceAtLeast(11)
-        val bh = 10
-        val bx = tabRightX - bw + 3
+        val bw = (font.width(label) + 4).coerceAtLeast(10)
+        val bh = 9
+        val bx = tabRightX - 3
         val by = tabTopY - 4
         graphics.fill(bx, by, bx + bw, by + bh, 0xFFE63946.toInt())
-        graphics.outline(bx, by, bw, bh, 0xFFFF969E.toInt())
-        graphics.text(font, label, bx + (bw - font.width(label)) / 2, by + 1, 0xFFFFFFFF.toInt(), true)
+        graphics.outline(bx, by, bw, bh, 0xFFFF9AA2.toInt())
+        graphics.text(font, label, bx + (bw - font.width(label) + 1) / 2, by + 1, 0xFFFFFFFF.toInt(), false)
     }
 
     private fun renderFriendChatPane(
@@ -2075,20 +2286,31 @@ class SkydreamsScreen(
         val friendsForSuffix = if (friendsForCompact.isNotBlank()) " • Friends $friendsForCompact" else ""
         val dotColor = friend?.presence?.dotColor ?: SocialPresence.ONLINE.dotColor
         val displayHeaderName = buildString {
-            if (friend != null && friend.rankTag.isNotBlank()) append("${friend.rankTag} ")
             append(targetName)
             if (friend != null && friend.skyblockLevel > 0) append(" [${friend.skyblockLevel}]")
         }
 
-        // Header: Player head + Name + Status + ★ Favorite + Quick Action Buttons
-        val headerH = 38
+        // Header: Player head + Name (Nickname) + Status + ★ Favorite + Quick Action Buttons
+        val nick = SocialManager.nicknameFor(targetName)
+        val note = SocialManager.noteFor(targetName)
+        val isEditingThisTarget = editingNoteTarget.equals(targetName, ignoreCase = true)
+        val headerH = if (isEditingThisTarget) 56 else 38
         graphics.fill(left, headerTop, right, headerTop + headerH, if (isModern) 0x55141A26 else 0xFF181F2E.toInt())
         graphics.fill(left, headerTop + headerH, right, headerTop + headerH + 1, 0x663A4864)
 
         graphics.fakeItem(SocialManager.playerHead(targetName), left + 4, headerTop + 3)
         graphics.fill(left + 16, headerTop + 14, left + 21, headerTop + 19, 0xFF0A0D14.toInt())
         graphics.fill(left + 17, headerTop + 15, left + 20, headerTop + 18, dotColor)
-        graphics.text(font, trimToWidth(displayHeaderName, w - 44), left + 24, headerTop + 3, nameColor, true)
+        val nameLineMaxW = (w - 44).coerceAtLeast(30)
+        val trimmedHdrName = trimToWidth(displayHeaderName, nameLineMaxW)
+        graphics.text(font, trimmedHdrName, left + 24, headerTop + 3, nameColor, true)
+        if (nick.isNotBlank()) {
+            val nickX = left + 24 + font.width(trimmedHdrName)
+            val nickRem = (right - 18 - nickX)
+            if (nickRem >= 18) {
+                graphics.text(font, trimToWidth(" ($nick)", nickRem), nickX, headerTop + 3, 0xFF9AA7BE.toInt(), false)
+            }
+        }
         graphics.text(font, trimToWidth(locText + friendsForSuffix, w - 30), left + 24, headerTop + 13, 0xFF98A6BE.toInt(), false)
 
         // Clickable ★ Favorite star top-right of chat header
@@ -2101,18 +2323,50 @@ class SkydreamsScreen(
             SocialManager.toggleFavorite(targetName)
         }
 
-        // Action pills row
+        // Action pills row (compact so Party | Visit | PV | Nick | Note | Remove all fit cleanly!)
         val actY = headerTop + 23
         var ax = left + 4
         ax = drawSocialActionPill(graphics, ax, actY, "Party", 0xFF5CE1FF.toInt(), mouseX, mouseY) {
             SocialManager.sendPartyInvite(targetName)
-        } + 4
+        } + 2
         ax = drawSocialActionPill(graphics, ax, actY, "Visit", 0xFF55FF7F.toInt(), mouseX, mouseY) {
             SocialManager.sendVisit(targetName)
-        } + 4
+        } + 2
         ax = drawSocialActionPill(graphics, ax, actY, "PV", 0xFFD49BFF.toInt(), mouseX, mouseY) {
             SocialManager.sendProfileView(targetName)
-        } + 4
+        } + 2
+        ax = drawSocialActionPill(graphics, ax, actY, "Nick", 0xFF9CD8FF.toInt(), mouseX, mouseY) {
+            if (isEditingThisTarget && editingFieldMode == SocialEditMode.NICKNAME) {
+                commitNoteEdit()
+            } else {
+                startEditingField(targetName, SocialEditMode.NICKNAME, switchToDm = false)
+            }
+        } + 2
+        val noteBtnLabel = if (note.isNotBlank()) "Note*" else "Note"
+        val noteBtnStartX = ax
+        val noteBtnEndX = drawSocialActionPill(
+            graphics,
+            ax,
+            actY,
+            noteBtnLabel,
+            if (note.isNotBlank()) 0xFFFFD155.toInt() else 0xFFD0C498.toInt(),
+            mouseX,
+            mouseY,
+        ) {
+            if (isEditingThisTarget && editingFieldMode == SocialEditMode.NOTE) {
+                commitNoteEdit()
+            } else {
+                startEditingField(targetName, SocialEditMode.NOTE, switchToDm = false)
+            }
+        }
+        if (note.isNotBlank() && isInside(mouseX, mouseY, noteBtnStartX, actY, noteBtnEndX - noteBtnStartX, 13)) {
+            pendingTooltip = listOf(
+                Component.literal("Personal Note").withStyle(ChatFormatting.GOLD),
+                Component.literal(note).withStyle(ChatFormatting.WHITE),
+                Component.literal("Click to edit").withStyle(ChatFormatting.DARK_GRAY),
+            )
+        }
+        ax = noteBtnEndX + 2
 
         val now = System.currentTimeMillis()
         val confirming = pendingRemoveFriendName.equals(targetName, ignoreCase = true) && now < pendingRemoveUntilMs
@@ -2129,14 +2383,46 @@ class SkydreamsScreen(
             }
         }
 
+        if (isEditingThisTarget) {
+            val editY = headerTop + 39
+            val saveW = font.width("Save") + 8
+            val cancelW = 14
+            val boxW = (w - saveW - cancelW - 14).coerceAtLeast(50)
+            noteEditBox?.let { box ->
+                box.visible = true
+                box.x = left + 4
+                box.y = editY
+                box.width = boxW
+            }
+            val saveX = left + 4 + boxW + 3
+            val saveHover = isInside(mouseX, mouseY, saveX, editY, saveW, 15)
+            graphics.fill(saveX, editY, saveX + saveW, editY + 15, if (saveHover) 0xFF285C42.toInt() else 0xFF1D4030.toInt())
+            graphics.outline(saveX, editY, saveW, 15, 0xFF55FFAA.toInt())
+            graphics.text(font, "Save", saveX + 4, editY + 3, 0xFFFFFFFF.toInt(), false)
+            clickRegions += ClickRegion(saveX, editY, saveW, 15) { commitNoteEdit() }
+
+            val cancelX = saveX + saveW + 3
+            val cancelHover = isInside(mouseX, mouseY, cancelX, editY, cancelW, 15)
+            graphics.fill(cancelX, editY, cancelX + cancelW, editY + 15, if (cancelHover) 0xFF4A252A.toInt() else 0xFF281A20.toInt())
+            graphics.outline(cancelX, editY, cancelW, 15, 0xFFFF5F5F.toInt())
+            graphics.text(font, "×", cancelX + 4, editY + 3, 0xFFFFB0B0.toInt(), false)
+            clickRegions += ClickRegion(cancelX, editY, cancelW, 15) {
+                editingNoteTarget = null
+                noteEditBox?.visible = false
+            }
+        } else {
+            noteEditBox?.visible = false
+        }
+
         // Message History Feed
         val inputH = 18
         val feedTop = headerTop + headerH + 4
         val feedBottom = bottom - inputH - 5
+        val isOffline = friend?.presence == SocialPresence.OFFLINE
         renderChatFeed(
             graphics = graphics,
             messages = SocialManager.dmHistoryFor(targetName),
-            emptyHint = "DM $targetName below — Enter sends /msg",
+            emptyHint = if (isOffline) "⚠ $targetName is currently offline" else "DM $targetName below — Enter sends /msg",
             left = left,
             top = feedTop,
             right = right,
@@ -2144,8 +2430,9 @@ class SkydreamsScreen(
             isModern = isModern,
         )
 
-        // Bottom Steam-style Message Input + Send Button
-        positionSocialChatInput(graphics, left, bottom - inputH, right, inputH, "Message $targetName...", mouseX, mouseY)
+        // Bottom Steam-style Message Input + ☺ Emoji Picker + Send Button
+        val inputHint = if (isOffline) "⚠ $targetName is offline..." else "Message $targetName..."
+        positionSocialChatInput(graphics, left, bottom - inputH, right, inputH, inputHint, mouseX, mouseY)
     }
 
     private fun renderGuildChatPane(
@@ -2165,7 +2452,14 @@ class SkydreamsScreen(
             "Guild Chat"
         }
         val selectedMember = selectedGuildMemberName
-        val headerH = if (selectedMember != null) 34 else 18
+        val memberNick = selectedMember?.let { SocialManager.nicknameFor(it) }.orEmpty()
+        val memberNote = selectedMember?.let { SocialManager.noteFor(it) }.orEmpty()
+        val isEditingGuildTarget = selectedMember != null && editingNoteTarget.equals(selectedMember, ignoreCase = true)
+        val headerH = when {
+            selectedMember == null -> 18
+            isEditingGuildTarget -> 52
+            else -> 34
+        }
 
         graphics.fill(left, top, right, top + headerH, if (isModern) 0x55141A26 else 0xFF181F2E.toInt())
         graphics.fill(left, top + headerH, right, top + headerH + 1, 0x663A4864)
@@ -2173,24 +2467,80 @@ class SkydreamsScreen(
 
         if (selectedMember != null) {
             val rowY = top + 18
-            val label = trimToWidth(selectedMember, (w - 115).coerceAtLeast(30))
+            val labelBase = if (memberNick.isNotBlank()) "$selectedMember ($memberNick)" else selectedMember
+            val label = trimToWidth(labelBase, (w - 155).coerceAtLeast(30))
             graphics.text(font, label, left + 5, rowY + 2, 0xFFE2ECFF.toInt(), false)
-            var ax = left + font.width(label) + 10
+            var ax = left + font.width(label) + 6
             ax = drawSocialActionPill(graphics, ax, rowY, "DM", 0xFF55FFAA.toInt(), mouseX, mouseY) {
                 selectedFriendName = selectedMember
                 SocialManager.markDmRead(selectedMember)
                 activeSocialTab = SocialSubTab.FRIENDS
                 socialChatScrollOffset = 0
-            } + 4
+            } + 2
             ax = drawSocialActionPill(graphics, ax, rowY, "Party", 0xFF5CE1FF.toInt(), mouseX, mouseY) {
                 SocialManager.sendPartyInvite(selectedMember)
-            } + 4
-            ax = drawSocialActionPill(graphics, ax, rowY, "Visit", 0xFF55FF7F.toInt(), mouseX, mouseY) {
-                SocialManager.sendVisit(selectedMember)
-            } + 4
-            drawSocialActionPill(graphics, ax, rowY, "PV", 0xFFD49BFF.toInt(), mouseX, mouseY) {
+            } + 2
+            ax = drawSocialActionPill(graphics, ax, rowY, "PV", 0xFFD49BFF.toInt(), mouseX, mouseY) {
                 SocialManager.sendProfileView(selectedMember)
+            } + 2
+            ax = drawSocialActionPill(graphics, ax, rowY, "Nick", 0xFF9CD8FF.toInt(), mouseX, mouseY) {
+                if (isEditingGuildTarget && editingFieldMode == SocialEditMode.NICKNAME) commitNoteEdit()
+                else startEditingField(selectedMember, SocialEditMode.NICKNAME, switchToDm = false)
+            } + 2
+            val gNoteLabel = if (memberNote.isNotBlank()) "Note*" else "Note"
+            val gNoteStart = ax
+            val gNoteEnd = drawSocialActionPill(
+                graphics,
+                ax,
+                rowY,
+                gNoteLabel,
+                if (memberNote.isNotBlank()) 0xFFFFD155.toInt() else 0xFFD0C498.toInt(),
+                mouseX,
+                mouseY,
+            ) {
+                if (isEditingGuildTarget && editingFieldMode == SocialEditMode.NOTE) commitNoteEdit()
+                else startEditingField(selectedMember, SocialEditMode.NOTE, switchToDm = false)
             }
+            if (memberNote.isNotBlank() && isInside(mouseX, mouseY, gNoteStart, rowY, gNoteEnd - gNoteStart, 13)) {
+                pendingTooltip = listOf(
+                    Component.literal("Personal Note").withStyle(ChatFormatting.GOLD),
+                    Component.literal(memberNote).withStyle(ChatFormatting.WHITE),
+                    Component.literal("Click to edit").withStyle(ChatFormatting.DARK_GRAY),
+                )
+            }
+
+            if (isEditingGuildTarget) {
+                val editY = top + 34
+                val saveW = font.width("Save") + 8
+                val cancelW = 14
+                val boxW = (w - saveW - cancelW - 14).coerceAtLeast(50)
+                noteEditBox?.let { box ->
+                    box.visible = true
+                    box.x = left + 4
+                    box.y = editY
+                    box.width = boxW
+                }
+                val saveX = left + 4 + boxW + 3
+                val saveHover = isInside(mouseX, mouseY, saveX, editY, saveW, 15)
+                graphics.fill(saveX, editY, saveX + saveW, editY + 15, if (saveHover) 0xFF285C42.toInt() else 0xFF1D4030.toInt())
+                graphics.outline(saveX, editY, saveW, 15, 0xFF55FFAA.toInt())
+                graphics.text(font, "Save", saveX + 4, editY + 3, 0xFFFFFFFF.toInt(), false)
+                clickRegions += ClickRegion(saveX, editY, saveW, 15) { commitNoteEdit() }
+
+                val cancelX = saveX + saveW + 3
+                val cancelHover = isInside(mouseX, mouseY, cancelX, editY, cancelW, 15)
+                graphics.fill(cancelX, editY, cancelX + cancelW, editY + 15, if (cancelHover) 0xFF4A252A.toInt() else 0xFF281A20.toInt())
+                graphics.outline(cancelX, editY, cancelW, 15, 0xFFFF5F5F.toInt())
+                graphics.text(font, "×", cancelX + 4, editY + 3, 0xFFFFB0B0.toInt(), false)
+                clickRegions += ClickRegion(cancelX, editY, cancelW, 15) {
+                    editingNoteTarget = null
+                    noteEditBox?.visible = false
+                }
+            } else {
+                noteEditBox?.visible = false
+            }
+        } else {
+            noteEditBox?.visible = false
         }
 
         val inputH = 18
@@ -2242,7 +2592,10 @@ class SkydreamsScreen(
             Triple(msg, header, bodyLines)
         }
         val lineH = font.lineHeight + 1
-        val totalH = wrapped.sumOf { (_, _, bodyLines) -> 12 + bodyLines.size * lineH + 6 }
+        val totalH = wrapped.sumOf { (msg, _, bodyLines) ->
+            val bh = if (msg.isSystemNotice) 4 + bodyLines.size * lineH + 4 else 12 + bodyLines.size * lineH + 2
+            bh + 4
+        }
         socialChatMaxScroll = max(0, totalH - feedH)
         socialChatScrollOffset = socialChatScrollOffset.coerceIn(0, socialChatMaxScroll)
 
@@ -2253,22 +2606,37 @@ class SkydreamsScreen(
         var cy = top - baseScroll
 
         for ((msg, header, bodyLines) in wrapped) {
-            val bubbleH = 12 + bodyLines.size * lineH + 2
+            val bubbleH = if (msg.isSystemNotice) 4 + bodyLines.size * lineH + 4 else 12 + bodyLines.size * lineH + 2
             if (cy + bubbleH >= top && cy <= bottom) {
-                val bubbleBg = when {
-                    msg.mentionsMe -> if (isModern) 0x664A3912 else 0xFF332810.toInt()
-                    msg.fromSelf -> if (isModern) 0x5518362B else 0xFF172D25.toInt()
-                    else -> if (isModern) 0x55171F30 else 0xFF192030.toInt()
-                }
-                val stripeColor = if (msg.mentionsMe) 0xFFFFD155.toInt() else msg.senderColor
-                val headerText = if (msg.mentionsMe) "$header  [@]" else header
-                graphics.fill(left + 2, cy, right - 2, cy + bubbleH, bubbleBg)
-                graphics.fill(left + 2, cy, left + 4, cy + bubbleH, stripeColor)
-                graphics.text(font, trimToWidth(headerText, feedW - 12), left + 7, cy + 2, stripeColor, false)
-                var ly = cy + 12
-                for (seq in bodyLines) {
-                    graphics.text(font, seq, left + 7, ly, 0xFFE6ECF8.toInt(), false)
-                    ly += lineH
+                if (msg.isSystemNotice) {
+                    graphics.fill(left + 2, cy, right - 2, cy + bubbleH, if (isModern) 0x664A161C else 0xFF341419.toInt())
+                    graphics.fill(left + 2, cy, left + 4, cy + bubbleH, 0xFFFF5F5F.toInt())
+                    var ly = cy + 3
+                    for ((idx, seq) in bodyLines.withIndex()) {
+                        if (idx == 0) {
+                            graphics.text(font, "⚠ ", left + 7, ly, 0xFFFF7A7A.toInt(), false)
+                            graphics.text(font, seq, left + 7 + font.width("⚠ "), ly, 0xFFFFB0B0.toInt(), false)
+                        } else {
+                            graphics.text(font, seq, left + 7, ly, 0xFFFFB0B0.toInt(), false)
+                        }
+                        ly += lineH
+                    }
+                } else {
+                    val bubbleBg = when {
+                        msg.mentionsMe -> if (isModern) 0x664A3912 else 0xFF332810.toInt()
+                        msg.fromSelf -> if (isModern) 0x5518362B else 0xFF172D25.toInt()
+                        else -> if (isModern) 0x55171F30 else 0xFF192030.toInt()
+                    }
+                    val stripeColor = if (msg.mentionsMe) 0xFFFFD155.toInt() else msg.senderColor
+                    val headerText = if (msg.mentionsMe) "$header  [@]" else header
+                    graphics.fill(left + 2, cy, right - 2, cy + bubbleH, bubbleBg)
+                    graphics.fill(left + 2, cy, left + 4, cy + bubbleH, stripeColor)
+                    graphics.text(font, trimToWidth(headerText, feedW - 12), left + 7, cy + 2, stripeColor, false)
+                    var ly = cy + 12
+                    for (seq in bodyLines) {
+                        graphics.text(font, seq, left + 7, ly, 0xFFE6ECF8.toInt(), false)
+                        ly += lineH
+                    }
                 }
             }
             cy += bubbleH + 4
@@ -2287,9 +2655,14 @@ class SkydreamsScreen(
         mouseX: Int,
         mouseY: Int,
     ) {
+        socialInputLeft = left
+        socialInputTop = y
+        socialInputRight = right
+
         val sendLabel = "Send"
-        val sendW = font.width(sendLabel) + 12
-        val boxW = (right - left - sendW - 4).coerceAtLeast(50)
+        val sendW = font.width(sendLabel) + 10
+        val emojiW = 18
+        val boxW = (right - left - sendW - emojiW - 6).coerceAtLeast(45)
 
         socialChatBox?.let { box ->
             box.visible = true
@@ -2299,13 +2672,270 @@ class SkydreamsScreen(
             box.setHint(Component.literal(hint))
         }
 
-        val sendX = left + boxW + 4
+        // ☺ Emoji Picker toggle button
+        val emojiX = left + boxW + 3
+        val emojiHover = isInside(mouseX, mouseY, emojiX, y, emojiW, h)
+        val emojiBg = when {
+            emojiPickerOpen -> 0xFF334B6B.toInt()
+            emojiHover -> 0xFF283750.toInt()
+            else -> 0xFF161D2C.toInt()
+        }
+        graphics.fill(emojiX, y, emojiX + emojiW, y + h, emojiBg)
+        graphics.outline(emojiX, y, emojiW, h, if (emojiPickerOpen || emojiHover) 0xFFFFD155.toInt() else 0xFF3B4B6B.toInt())
+        graphics.text(font, "☺", emojiX + (emojiW - font.width("☺")) / 2, y + (h - font.lineHeight) / 2, 0xFFFFDF7A.toInt(), false)
+        clickRegions += ClickRegion(emojiX, y, emojiW, h) {
+            emojiPickerOpen = !emojiPickerOpen
+            contextMenuTarget = null
+        }
+
+        val sendX = emojiX + emojiW + 3
         val hover = isInside(mouseX, mouseY, sendX, y, sendW, h)
         graphics.fill(sendX, y, sendX + sendW, y + h, if (hover) 0xFF285C42.toInt() else 0xFF1D4030.toInt())
         graphics.outline(sendX, y, sendW, h, 0xFF55FFAA.toInt())
-        graphics.text(font, sendLabel, sendX + 6, y + (h - font.lineHeight) / 2, 0xFFFFFFFF.toInt(), false)
+        graphics.text(font, sendLabel, sendX + 5, y + (h - font.lineHeight) / 2, 0xFFFFFFFF.toInt(), false)
         clickRegions += ClickRegion(sendX, y, sendW, h) {
+            emojiPickerOpen = false
             sendActiveSocialMessage()
+        }
+    }
+
+    private fun insertEmojiIntoChat(entry: EmojiEntry, replaceShortcode: Boolean) {
+        val box = socialChatBox ?: return
+        val cur = box.value
+        val next = if (replaceShortcode) {
+            val token = SocialEmojis.extractTrailingShortcode(cur)
+            if (token != null) {
+                cur.dropLast(token.length) + entry.insertText + " "
+            } else {
+                cur + entry.insertText + " "
+            }
+        } else {
+            val sep = if (cur.isNotEmpty() && !cur.endsWith(" ")) " " else ""
+            cur + sep + entry.insertText + " "
+        }
+        box.value = next.take(180)
+        setFocused(box)
+        emojiSuggestIndex = 0
+    }
+
+    /**
+     * Draws a shortcode like ":fire:" split across two draw calls so RFU's FontMixin
+     * renders the sprite ONLY in the preview slot and keeps the readable text label intact!
+     */
+    private fun drawRawShortcodeLabel(
+        graphics: GuiGraphicsExtractor,
+        code: String,
+        x: Int,
+        y: Int,
+        maxWidth: Int,
+        color: Int,
+    ) {
+        val trimmed = trimToWidth(code, maxWidth)
+        if (trimmed.length >= 2 && trimmed.startsWith(":")) {
+            val colonW = font.width(":")
+            graphics.text(font, ":", x, y, color, false)
+            graphics.text(font, trimmed.substring(1), x + colonW, y, color, false)
+        } else {
+            graphics.text(font, trimmed, x, y, color, false)
+        }
+    }
+
+    private fun renderEmojiOverlay(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+        val chatBox = socialChatBox ?: return
+        val paneW = (socialInputRight - socialInputLeft).coerceAtLeast(160)
+
+        // 1. Floating Emoji Picker (when user clicked ☺ button)
+        if (emojiPickerOpen) {
+            val rfuList = SocialEmojis.rfuEmojis()
+            val popW = minOf(paneW, 212).coerceAtLeast(164)
+            val popH = 122
+            val px = (socialInputRight - popW).coerceAtLeast(panelX + sidebarWidth + 6)
+            val py = (socialInputTop - popH - 3).coerceAtLeast(panelY + headerHeight + 4)
+            emojiPopupBounds = intArrayOf(px, py, popW, popH)
+
+            graphics.fill(px + 2, py + 2, px + popW + 2, py + popH + 2, 0x88000000.toInt())
+            graphics.fill(px, py, px + popW, py + popH, 0xF5121723.toInt())
+            graphics.outline(px, py, popW, popH, 0xFF4A5D82.toInt())
+
+            // Category header tabs: RFU | Hypixel
+            val tabY = py + 4
+            val rfuTabLabel = if (rfuList.isNotEmpty()) "RFU (${rfuList.size})" else "RFU"
+            val tab1W = font.width(rfuTabLabel) + 10
+            val tab2W = font.width("Hypixel") + 10
+            val t1Active = !emojiPickerHypixelTab
+            val t2Active = emojiPickerHypixelTab
+
+            graphics.fill(px + 5, tabY, px + 5 + tab1W, tabY + 13, if (t1Active) 0xFF284163.toInt() else 0xFF171E2E.toInt())
+            graphics.outline(px + 5, tabY, tab1W, 13, if (t1Active) 0xFFFFD155.toInt() else 0xFF33415C.toInt())
+            graphics.text(font, rfuTabLabel, px + 10, tabY + 3, if (t1Active) 0xFFFFE79A.toInt() else 0xFF98A6BE.toInt(), false)
+            emojiPopupRegions += ClickRegion(px + 5, tabY, tab1W, 13) {
+                emojiPickerHypixelTab = false
+                emojiPickerScrollRow = 0
+            }
+
+            val tab2X = px + 9 + tab1W
+            graphics.fill(tab2X, tabY, tab2X + tab2W, tabY + 13, if (t2Active) 0xFF284163.toInt() else 0xFF171E2E.toInt())
+            graphics.outline(tab2X, tabY, tab2W, 13, if (t2Active) 0xFF55FFAA.toInt() else 0xFF33415C.toInt())
+            graphics.text(font, "Hypixel", tab2X + 5, tabY + 3, if (t2Active) 0xFF8CFFCA.toInt() else 0xFF98A6BE.toInt(), false)
+            emojiPopupRegions += ClickRegion(tab2X, tabY, tab2W, 13) {
+                emojiPickerHypixelTab = true
+                emojiPickerScrollRow = 0
+            }
+
+            val closeX = px + popW - 14
+            val closeHov = isInside(mouseX, mouseY, closeX, tabY, 10, 13)
+            graphics.text(font, "×", closeX + 2, tabY + 3, if (closeHov) 0xFFFF5F5F.toInt() else 0xFF8C96AA.toInt(), false)
+            emojiPopupRegions += ClickRegion(closeX, tabY, 12, 13) { emojiPickerOpen = false }
+
+            val gridTop = tabY + 17
+            val gridBottom = py + popH - 4
+            if (!emojiPickerHypixelTab) {
+                if (rfuList.isEmpty()) {
+                    emojiPickerMaxScrollRow = 0
+                    val msg = "Install RiccioFishingUtils (RFU) to use RFU emotes here! Use the Hypixel tab meanwhile."
+                    var my = gridTop + 4
+                    for (seq in font.split(Component.literal(msg), popW - 14)) {
+                        graphics.text(font, seq, px + 7, my, 0xFF98A6BE.toInt(), false)
+                        my += font.lineHeight + 2
+                    }
+                } else {
+                    // Scrollable 8-column RFU pixel-art sprite grid!
+                    val cols = 8
+                    val visibleRows = 4
+                    val totalRows = (rfuList.size + cols - 1) / cols
+                    emojiPickerMaxScrollRow = (totalRows - visibleRows).coerceAtLeast(0)
+                    emojiPickerScrollRow = emojiPickerScrollRow.coerceIn(0, emojiPickerMaxScrollRow)
+                    val sbReserve = if (emojiPickerMaxScrollRow > 0) 5 else 0
+                    val cellW = (popW - 10 - sbReserve) / cols
+                    val cellH = 22
+                    val startIdx = emojiPickerScrollRow * cols
+                    val endIdx = minOf(rfuList.size, startIdx + cols * visibleRows)
+                    for (idx in startIdx until endIdx) {
+                        val entry = rfuList[idx]
+                        val rel = idx - startIdx
+                        val col = rel % cols
+                        val row = rel / cols
+                        val cx = px + 5 + col * cellW
+                        val cy = gridTop + row * cellH
+                        if (cy + cellH > gridBottom + 2) break
+                        val hov = isInside(mouseX, mouseY, cx, cy, cellW - 1, cellH - 1)
+                        if (hov) {
+                            graphics.fill(cx, cy, cx + cellW - 1, cy + cellH - 1, 0xFF2A3B58.toInt())
+                            graphics.outline(cx, cy, cellW - 1, cellH - 1, 0xFFFFD155.toInt())
+                            pendingTooltip = listOf(
+                                Component.literal(entry.displayName).withStyle(ChatFormatting.YELLOW),
+                                Component.literal("Alias: ${entry.alias}").withStyle(ChatFormatting.GRAY),
+                            )
+                        }
+                        val dw = font.width(entry.display)
+                        graphics.text(font, entry.display, cx + (cellW - 1 - dw) / 2, cy + (cellH - 1 - font.lineHeight) / 2, 0xFFFFFFFF.toInt(), false)
+                        emojiPopupRegions += ClickRegion(cx, cy, cellW - 1, cellH - 1) {
+                            insertEmojiIntoChat(entry, replaceShortcode = false)
+                        }
+                    }
+                    // Compact scroll indicator bar
+                    if (emojiPickerMaxScrollRow > 0) {
+                        val trackH = (gridBottom - gridTop).coerceAtLeast(16)
+                        val thumbH = max(12, (trackH * visibleRows) / totalRows)
+                        val thumbY = gridTop + ((trackH - thumbH) * emojiPickerScrollRow) / emojiPickerMaxScrollRow
+                        graphics.fill(px + popW - 5, gridTop, px + popW - 3, gridBottom, 0x44000000)
+                        graphics.fill(px + popW - 5, thumbY, px + popW - 3, thumbY + thumbH, 0xCCFFD155.toInt())
+                    }
+                }
+            } else {
+                // Scrollable 2-column Hypixel Emote grid (all 28 official Hypixel chat emotes!)
+                val list = SocialEmojis.hypixelEmojis
+                val cols = 2
+                val visibleRows = 6
+                val totalRows = (list.size + cols - 1) / cols
+                emojiPickerMaxScrollRow = (totalRows - visibleRows).coerceAtLeast(0)
+                emojiPickerScrollRow = emojiPickerScrollRow.coerceIn(0, emojiPickerMaxScrollRow)
+                val sbReserve = if (emojiPickerMaxScrollRow > 0) 5 else 0
+                val cellW = (popW - 12 - sbReserve) / cols
+                val cellH = 15
+                val startIdx = emojiPickerScrollRow * cols
+                val endIdx = minOf(list.size, startIdx + cols * visibleRows)
+                for (idx in startIdx until endIdx) {
+                    val entry = list[idx]
+                    val rel = idx - startIdx
+                    val col = rel % cols
+                    val row = rel / cols
+                    val cx = px + 5 + col * (cellW + 2)
+                    val cy = gridTop + row * cellH
+                    if (cy + cellH > gridBottom + 2) break
+                    val hov = isInside(mouseX, mouseY, cx, cy, cellW, cellH - 1)
+                    graphics.fill(cx, cy, cx + cellW, cy + cellH - 1, if (hov) 0xFF283B58.toInt() else 0xFF171E2D.toInt())
+                    if (hov) {
+                        graphics.outline(cx, cy, cellW, cellH - 1, 0xFF55FFAA.toInt())
+                        pendingTooltip = listOf(Component.literal("${entry.display}  —  ${entry.displayName}").withStyle(ChatFormatting.AQUA))
+                    }
+                    val prev = trimToWidth(entry.display, 26)
+                    graphics.text(font, prev, cx + 3, cy + 3, 0xFFFFFFFF.toInt(), false)
+                    val lblX = cx + 5 + font.width(prev)
+                    drawRawShortcodeLabel(
+                        graphics,
+                        entry.code,
+                        lblX,
+                        cy + 3,
+                        (cx + cellW - lblX - 2).coerceAtLeast(16),
+                        if (hov) 0xFFFFFFFF.toInt() else 0xFFB8C6DE.toInt(),
+                    )
+                    emojiPopupRegions += ClickRegion(cx, cy, cellW, cellH - 1) {
+                        insertEmojiIntoChat(entry, replaceShortcode = false)
+                    }
+                }
+                if (emojiPickerMaxScrollRow > 0) {
+                    val trackH = (gridBottom - gridTop).coerceAtLeast(16)
+                    val thumbH = max(12, (trackH * visibleRows) / totalRows)
+                    val thumbY = gridTop + ((trackH - thumbH) * emojiPickerScrollRow) / emojiPickerMaxScrollRow
+                    graphics.fill(px + popW - 5, gridTop, px + popW - 3, gridBottom, 0x44000000)
+                    graphics.fill(px + popW - 5, thumbY, px + popW - 3, thumbY + thumbH, 0xCC55FFAA.toInt())
+                }
+            }
+            return
+        }
+
+        // 2. Live :shortcode Autocomplete & Preview when typing `:something` in the Social chat box!
+        if (!chatBox.isFocused) return
+        val token = SocialEmojis.extractTrailingShortcode(chatBox.value) ?: return
+        val matches = SocialEmojis.suggest(token, limit = 6)
+        if (matches.isEmpty()) return
+        emojiSuggestIndex = emojiSuggestIndex.coerceIn(0, matches.lastIndex)
+
+        val rowH = 15
+        val popW = minOf(paneW, 192).coerceAtLeast(134)
+        val popH = matches.size * rowH + 14
+        val px = socialInputLeft
+        val py = (socialInputTop - popH - 3).coerceAtLeast(panelY + headerHeight + 4)
+        emojiPopupBounds = intArrayOf(px, py, popW, popH)
+
+        graphics.fill(px + 2, py + 2, px + popW + 2, py + popH + 2, 0x88000000.toInt())
+        graphics.fill(px, py, px + popW, py + popH, 0xF5121723.toInt())
+        graphics.outline(px, py, popW, popH, 0xFF4B5E82.toInt())
+        graphics.text(font, "Tab / Click to insert", px + 5, py + 3, 0xFF7B879E.toInt(), false)
+
+        var ry = py + 13
+        for ((idx, entry) in matches.withIndex()) {
+            val hov = isInside(mouseX, mouseY, px + 2, ry, popW - 4, rowH)
+            val active = hov || idx == emojiSuggestIndex
+            if (active) {
+                graphics.fill(px + 2, ry, px + popW - 2, ry + rowH, 0xFF263854.toInt())
+            }
+            graphics.text(font, entry.display, px + 6, ry + 3, 0xFFFFFFFF.toInt(), false)
+            val codeX = px + 22 + (font.width(entry.display) - 10).coerceAtLeast(0)
+            val tag = if (entry.isHypixel) "${entry.code} [Hypixel]" else entry.code
+            drawRawShortcodeLabel(
+                graphics,
+                tag,
+                codeX,
+                ry + 3,
+                (px + popW - codeX - 4).coerceAtLeast(30),
+                if (active) 0xFFFFE79A.toInt() else 0xFFB8C4DA.toInt(),
+            )
+            emojiPopupRegions += ClickRegion(px + 2, ry, popW - 4, rowH) {
+                insertEmojiIntoChat(entry, replaceShortcode = true)
+            }
+            ry += rowH
         }
     }
 
@@ -2341,12 +2971,12 @@ class SkydreamsScreen(
         mouseY: Int,
         onClick: () -> Unit,
     ): Int {
-        val w = font.width(label) + 10
+        val w = font.width(label) + 8
         val h = 13
         val hover = isInside(mouseX, mouseY, x, y, w, h)
         graphics.fill(x, y, x + w, y + h, if (hover) 0x88283852.toInt() else 0x55121722)
         graphics.outline(x, y, w, h, if (hover) color else 0x88425270.toInt())
-        graphics.text(font, label, x + 5, y + 2, if (hover) 0xFFFFFFFF.toInt() else color, false)
+        graphics.text(font, label, x + 4, y + 2, if (hover) 0xFFFFFFFF.toInt() else color, false)
         clickRegions += ClickRegion(x, y, w, h, onClick = onClick)
         return x + w
     }
@@ -3689,112 +4319,150 @@ class SkydreamsScreen(
 
         graphics.text(
             font,
-            trimToWidth("Customize Friends & Guild overlay and private message alerts.", maxW),
+            trimToWidth("Customize Social overlay, chat @mention pings, trigger words & alerts.", maxW),
             left,
             top,
             0xFFA2AEC6.toInt(),
             false,
         )
 
-        // Row 1: Auto-open Social UI on /fl & /g list
-        var y = top + 14
-        graphics.fill(left, y, right, y + 22, rowBg)
-        graphics.outline(left, y, maxW, 22, rowBorder)
-        graphics.text(font, "Auto-open on /fl, /friends & /guild list", left + 8, y + 7, 0xFFFFFFFF.toInt(), isModern)
-        val offW = font.width("OFF") + 12
-        val onW = font.width("ON") + 12
-        val offX = right - offW - 6
+        // Row 1: Auto-open Social UI on /fl & /guild list
+        var y = top + 12
+        graphics.fill(left, y, right, y + 20, rowBg)
+        graphics.outline(left, y, maxW, 20, rowBorder)
+        graphics.text(font, "Auto-open on /fl, /friends & /guild list", left + 7, y + 6, 0xFFFFFFFF.toInt(), isModern)
+        val offW = font.width("OFF") + 10
+        val onW = font.width("ON") + 10
+        val offX = right - offW - 5
         val onX = offX - onW - 4
-        drawStyleToggle(graphics, onX, y + 3, onW, 16, "ON", config.interceptSocialCommands, mouseX, mouseY) {
+        drawStyleToggle(graphics, onX, y + 2, onW, 16, "ON", config.interceptSocialCommands, mouseX, mouseY) {
             config.interceptSocialCommands = true
             SkydreamsConfig.save()
         }
-        drawStyleToggle(graphics, offX, y + 3, offW, 16, "OFF", !config.interceptSocialCommands, mouseX, mouseY) {
+        drawStyleToggle(graphics, offX, y + 2, offW, 16, "OFF", !config.interceptSocialCommands, mouseX, mouseY) {
             config.interceptSocialCommands = false
             SkydreamsConfig.save()
         }
 
-        // Row 2: Private Message Alerts (casual friendly labels!)
-        y += 25
-        graphics.fill(left, y, right, y + 22, rowBg)
-        graphics.outline(left, y, maxW, 22, rowBorder)
-        graphics.text(font, "Private Message Alerts", left + 8, y + 7, 0xFFFFFFFF.toInt(), isModern)
+        // Row 2: Alert Mode (Popup + Sound | Popup Only | OFF)
+        y += 23
+        graphics.fill(left, y, right, y + 20, rowBg)
+        graphics.outline(left, y, maxW, 20, rowBorder)
+        graphics.text(font, "Alert Style", left + 7, y + 6, 0xFFFFFFFF.toInt(), isModern)
 
         val dmOffW = font.width("OFF") + 10
         val popOnlyW = font.width("Popup Only") + 10
         val popSoundW = font.width("Popup + Sound") + 10
-        val dmOffX = right - dmOffW - 6
+        val dmOffX = right - dmOffW - 5
         val popOnlyX = dmOffX - popOnlyW - 4
         val popSoundX = popOnlyX - popSoundW - 4
-        drawStyleToggle(graphics, popSoundX, y + 3, popSoundW, 16, "Popup + Sound", config.dmNotificationsEnabled && config.dmPingSoundEnabled, mouseX, mouseY) {
+        drawStyleToggle(graphics, popSoundX, y + 2, popSoundW, 16, "Popup + Sound", config.dmNotificationsEnabled && config.dmPingSoundEnabled, mouseX, mouseY) {
             config.dmNotificationsEnabled = true
             config.dmPingSoundEnabled = true
             SkydreamsConfig.save()
         }
-        drawStyleToggle(graphics, popOnlyX, y + 3, popOnlyW, 16, "Popup Only", config.dmNotificationsEnabled && !config.dmPingSoundEnabled, mouseX, mouseY) {
+        drawStyleToggle(graphics, popOnlyX, y + 2, popOnlyW, 16, "Popup Only", config.dmNotificationsEnabled && !config.dmPingSoundEnabled, mouseX, mouseY) {
             config.dmNotificationsEnabled = true
             config.dmPingSoundEnabled = false
             SkydreamsConfig.save()
         }
-        drawStyleToggle(graphics, dmOffX, y + 3, dmOffW, 16, "OFF", !config.dmNotificationsEnabled, mouseX, mouseY) {
+        drawStyleToggle(graphics, dmOffX, y + 2, dmOffW, 16, "OFF", !config.dmNotificationsEnabled, mouseX, mouseY) {
             config.dmNotificationsEnabled = false
             SkydreamsConfig.save()
         }
 
-        // Row 3: DM Badge Overlay (Always | Only Unread | OFF) + Move Badge button
-        y += 25
-        graphics.fill(left, y, right, y + 22, rowBg)
-        graphics.outline(left, y, maxW, 22, rowBorder)
-        graphics.text(font, "DM Badge Overlay", left + 8, y + 7, 0xFFFFFFFF.toInt(), isModern)
+        // Row 3: Per-Channel Chat @Mention Alerts (Guild @ | Party @ | All @)
+        y += 23
+        graphics.fill(left, y, right, y + 20, rowBg)
+        graphics.outline(left, y, maxW, 20, rowBorder)
+        graphics.text(font, "Chat @ Mention Pings", left + 7, y + 6, 0xFFFFFFFF.toInt(), isModern)
 
-        val moveW = font.width("Move") + 12
+        val allW = font.width("All @") + 10
+        val partyW = font.width("Party @") + 10
+        val guildW = font.width("Guild @") + 10
+        val allX = right - allW - 5
+        val partyX = allX - partyW - 4
+        val guildX = partyX - guildW - 4
+        drawStyleToggle(graphics, guildX, y + 2, guildW, 16, "Guild @", config.mentionGuildEnabled, mouseX, mouseY) {
+            config.mentionGuildEnabled = !config.mentionGuildEnabled
+            SkydreamsConfig.save()
+        }
+        drawStyleToggle(graphics, partyX, y + 2, partyW, 16, "Party @", config.mentionPartyEnabled, mouseX, mouseY) {
+            config.mentionPartyEnabled = !config.mentionPartyEnabled
+            SkydreamsConfig.save()
+        }
+        drawStyleToggle(graphics, allX, y + 2, allW, 16, "All @", config.mentionAllChatEnabled, mouseX, mouseY) {
+            config.mentionAllChatEnabled = !config.mentionAllChatEnabled
+            SkydreamsConfig.save()
+        }
+
+        // Row 4: Extra Trigger Words (comma-separated nicknames alongside automatic IGN!)
+        y += 23
+        graphics.fill(left, y, right, y + 20, rowBg)
+        graphics.outline(left, y, maxW, 20, rowBorder)
+        graphics.text(font, "Trigger Words (IGN auto)", left + 7, y + 6, 0xFFFFFFFF.toInt(), isModern)
+        val triggerBoxW = (maxW - font.width("Trigger Words (IGN auto)") - 22).coerceIn(110, 220)
+        customMentionBox?.let { box ->
+            box.visible = true
+            box.x = right - triggerBoxW - 5
+            box.y = y + 2
+            box.width = triggerBoxW
+        }
+
+        // Row 5: DM Badge Overlay (Always | Unread | OFF) + Move button
+        y += 23
+        graphics.fill(left, y, right, y + 20, rowBg)
+        graphics.outline(left, y, maxW, 20, rowBorder)
+        graphics.text(font, "DM Badge Overlay", left + 7, y + 6, 0xFFFFFFFF.toInt(), isModern)
+
+        val moveW = font.width("Move") + 10
         val bOffW = font.width("OFF") + 10
         val bUnreadW = font.width("Unread") + 10
         val bAlwaysW = font.width("Always") + 10
-        val moveX = right - moveW - 6
+        val moveX = right - moveW - 5
         val bOffX = moveX - bOffW - 4
         val bUnreadX = bOffX - bUnreadW - 4
         val bAlwaysX = bUnreadX - bAlwaysW - 4
 
-        drawStyleToggle(graphics, bAlwaysX, y + 3, bAlwaysW, 16, "Always", config.dmBadgeEnabled && !config.dmBadgeOnlyWhenUnread, mouseX, mouseY) {
+        drawStyleToggle(graphics, bAlwaysX, y + 2, bAlwaysW, 16, "Always", config.dmBadgeEnabled && !config.dmBadgeOnlyWhenUnread, mouseX, mouseY) {
             config.dmBadgeEnabled = true
             config.dmBadgeOnlyWhenUnread = false
             SkydreamsConfig.save()
         }
-        drawStyleToggle(graphics, bUnreadX, y + 3, bUnreadW, 16, "Unread", config.dmBadgeEnabled && config.dmBadgeOnlyWhenUnread, mouseX, mouseY) {
+        drawStyleToggle(graphics, bUnreadX, y + 2, bUnreadW, 16, "Unread", config.dmBadgeEnabled && config.dmBadgeOnlyWhenUnread, mouseX, mouseY) {
             config.dmBadgeEnabled = true
             config.dmBadgeOnlyWhenUnread = true
             SkydreamsConfig.save()
         }
-        drawStyleToggle(graphics, bOffX, y + 3, bOffW, 16, "OFF", !config.dmBadgeEnabled, mouseX, mouseY) {
+        drawStyleToggle(graphics, bOffX, y + 2, bOffW, 16, "OFF", !config.dmBadgeEnabled, mouseX, mouseY) {
             config.dmBadgeEnabled = false
             SkydreamsConfig.save()
         }
-        val moveHover = isInside(mouseX, mouseY, moveX, y + 3, moveW, 16)
-        graphics.fill(moveX, y + 3, moveX + moveW, y + 19, if (moveHover) 0xFF3E3524.toInt() else 0xFF28231A.toInt())
-        graphics.outline(moveX, y + 3, moveW, 16, 0xFFFFD155.toInt())
-        graphics.text(font, "Move", moveX + 6, y + 7, 0xFFFFE7A0.toInt(), false)
-        clickRegions += ClickRegion(moveX, y + 3, moveW, 16) {
+        val moveHover = isInside(mouseX, mouseY, moveX, y + 2, moveW, 16)
+        graphics.fill(moveX, y + 2, moveX + moveW, y + 18, if (moveHover) 0xFF3E3524.toInt() else 0xFF28231A.toInt())
+        graphics.outline(moveX, y + 2, moveW, 16, 0xFFFFD155.toInt())
+        graphics.text(font, "Move", moveX + 5, y + 6, 0xFFFFE7A0.toInt(), false)
+        clickRegions += ClickRegion(moveX, y + 2, moveW, 16) {
             minecraft.gui.setScreen(OverlayPositionScreen(this))
         }
 
-        // Row 4: Alert Sound Selector (Built-in + Custom .wav files!)
-        y += 25
-        graphics.fill(left, y, right, y + 22, rowBg)
-        graphics.outline(left, y, maxW, 22, rowBorder)
-        graphics.text(font, "Alert Sound", left + 8, y + 7, 0xFFFFFFFF.toInt(), isModern)
+        // Row 6: Alert Sound Selector (Built-in + Custom .wav files!)
+        y += 23
+        graphics.fill(left, y, right, y + 20, rowBg)
+        graphics.outline(left, y, maxW, 20, rowBorder)
+        graphics.text(font, "Alert Sound", left + 7, y + 6, 0xFFFFFFFF.toInt(), isModern)
 
         val soundOptions = DmToastHud.availableSoundOptions()
         val curSoundName = DmToastHud.soundDisplayName(config.dmNotificationSound)
         val soundBtnLabel = "$curSoundName v"
         val soundBtnW = (font.width(soundBtnLabel) + 16).coerceIn(110, 190)
-        val soundBtnX = right - soundBtnW - 6
-        val soundHover = isInside(mouseX, mouseY, soundBtnX, y + 3, soundBtnW, 16)
-        graphics.fill(soundBtnX, y + 3, soundBtnX + soundBtnW, y + 19, if (soundHover) 0xFF283B58.toInt() else 0xFF141B29.toInt())
-        graphics.outline(soundBtnX, y + 3, soundBtnW, 16, if (soundHover) 0xFF55FFAA.toInt() else 0xFF3E4E6E.toInt())
+        val soundBtnX = right - soundBtnW - 5
+        val soundHover = isInside(mouseX, mouseY, soundBtnX, y + 2, soundBtnW, 16)
+        graphics.fill(soundBtnX, y + 2, soundBtnX + soundBtnW, y + 18, if (soundHover) 0xFF283B58.toInt() else 0xFF141B29.toInt())
+        graphics.outline(soundBtnX, y + 2, soundBtnW, 16, if (soundHover) 0xFF55FFAA.toInt() else 0xFF3E4E6E.toInt())
         val trimmedSound = trimToWidth(soundBtnLabel, soundBtnW - 10)
-        graphics.text(font, trimmedSound, soundBtnX + (soundBtnW - font.width(trimmedSound)) / 2, y + 7, 0xFF9CFFD0.toInt(), false)
-        clickRegions += ClickRegion(soundBtnX, y + 3, soundBtnW, 16) {
+        graphics.text(font, trimmedSound, soundBtnX + (soundBtnW - font.width(trimmedSound)) / 2, y + 6, 0xFF9CFFD0.toInt(), false)
+        clickRegions += ClickRegion(soundBtnX, y + 2, soundBtnW, 16) {
             val curIdx = soundOptions.indexOfFirst { it.first.equals(config.dmNotificationSound, ignoreCase = true) }
             val next = soundOptions[(curIdx + 1) % soundOptions.size]
             config.dmNotificationSound = next.first
@@ -3802,18 +4470,18 @@ class SkydreamsScreen(
             DmToastHud.playConfiguredSound()
         }
 
-        // Row 5: Alert Volume Slider (0%..100%)
-        y += 25
-        graphics.fill(left, y, right, y + 23, rowBg)
-        graphics.outline(left, y, maxW, 23, rowBorder)
-        graphics.text(font, "Alert Volume", left + 8, y + 7, 0xFFFFFFFF.toInt(), isModern)
+        // Row 7: Alert Volume Slider (0%..100%)
+        y += 23
+        graphics.fill(left, y, right, y + 21, rowBg)
+        graphics.outline(left, y, maxW, 21, rowBorder)
+        graphics.text(font, "Alert Volume", left + 7, y + 6, 0xFFFFFFFF.toInt(), isModern)
 
         val volLabel = "${config.dmNotificationVolume}%"
         val volW = font.width("100%") + 4
         val sliderW = minOf(165, (maxW - 145).coerceAtLeast(80))
-        val sliderH = 12
-        val sliderX = right - volW - sliderW - 10
-        val sliderY = y + 6
+        val sliderH = 11
+        val sliderX = right - volW - sliderW - 9
+        val sliderY = y + 5
 
         volumeSliderX = sliderX
         volumeSliderY = sliderY
@@ -3830,17 +4498,17 @@ class SkydreamsScreen(
         val knobX = (sliderX + fillW - 3).coerceIn(sliderX, sliderX + sliderW - 6)
         graphics.fill(knobX, sliderY, knobX + 6, sliderY + sliderH, 0xFFFFFFFF.toInt())
         graphics.outline(knobX, sliderY, 6, sliderH, 0xFF55FFAA.toInt())
-        graphics.text(font, volLabel, right - volW - 4, y + 7, 0xFFE2ECFF.toInt(), isModern)
+        graphics.text(font, volLabel, right - volW - 4, y + 6, 0xFFE2ECFF.toInt(), isModern)
 
-        // Row 6: Alert Duration Slider (2s..15s)
-        y += 26
-        graphics.fill(left, y, right, y + 23, rowBg)
-        graphics.outline(left, y, maxW, 23, rowBorder)
-        graphics.text(font, "Alert Duration", left + 8, y + 7, 0xFFFFFFFF.toInt(), isModern)
+        // Row 8: Alert Duration Slider (2s..15s)
+        y += 24
+        graphics.fill(left, y, right, y + 21, rowBg)
+        graphics.outline(left, y, maxW, 21, rowBorder)
+        graphics.text(font, "Alert Duration", left + 7, y + 6, 0xFFFFFFFF.toInt(), isModern)
 
         val durSec = config.dmNotificationDurationSec.coerceIn(2, 15)
         val durLabel = "${durSec}s"
-        val durSliderY = y + 6
+        val durSliderY = y + 5
         durationSliderX = sliderX
         durationSliderY = durSliderY
         durationSliderW = sliderW
@@ -3856,17 +4524,17 @@ class SkydreamsScreen(
         val durKnobX = (sliderX + durFillW - 3).coerceIn(sliderX, sliderX + sliderW - 6)
         graphics.fill(durKnobX, durSliderY, durKnobX + 6, durSliderY + sliderH, 0xFFFFFFFF.toInt())
         graphics.outline(durKnobX, durSliderY, 6, sliderH, 0xFF5CE1FF.toInt())
-        graphics.text(font, durLabel, right - volW - 4, y + 7, 0xFFE2ECFF.toInt(), isModern)
+        graphics.text(font, durLabel, right - volW - 4, y + 6, 0xFFE2ECFF.toInt(), isModern)
 
-        // Row 7: Test Notification + Sounds Folder (.wav) + Clear DM History
-        y += 29
+        // Row 9: Test Notification + Sounds Folder (.wav) + Clear DM History
+        y += 25
         val testLabel = "Test Notification"
         val testW = font.width(testLabel) + 14
-        val testHover = isInside(mouseX, mouseY, left, y, testW, 20)
-        graphics.fill(left, y, left + testW, y + 20, if (testHover) 0xFF235C41.toInt() else 0xFF1A4230.toInt())
-        graphics.outline(left, y, testW, 20, 0xFF55FFAA.toInt())
-        graphics.text(font, testLabel, left + 7, y + 6, 0xFF9CFFD0.toInt(), true)
-        clickRegions += ClickRegion(left, y, testW, 20) {
+        val testHover = isInside(mouseX, mouseY, left, y, testW, 19)
+        graphics.fill(left, y, left + testW, y + 19, if (testHover) 0xFF235C41.toInt() else 0xFF1A4230.toInt())
+        graphics.outline(left, y, testW, 19, 0xFF55FFAA.toInt())
+        graphics.text(font, testLabel, left + 7, y + 5, 0xFF9CFFD0.toInt(), true)
+        clickRegions += ClickRegion(left, y, testW, 19) {
             DmToastHud.pushTestNotification()
             settingsFeedback = "✓ Test popup sent (${durSec}s)!"
             settingsFeedbackUntilMs = System.currentTimeMillis() + 3_000L
@@ -3876,11 +4544,11 @@ class SkydreamsScreen(
         val folderLabel = "Sounds Folder (.wav)"
         val folderW = font.width(folderLabel) + 14
         if (folderX + folderW <= right + 2) {
-            val fHover = isInside(mouseX, mouseY, folderX, y, folderW, 20)
-            graphics.fill(folderX, y, folderX + folderW, y + 20, if (fHover) 0xFF283A56.toInt() else 0xFF1D293E.toInt())
-            graphics.outline(folderX, y, folderW, 20, 0xFF5CE1FF.toInt())
-            graphics.text(font, folderLabel, folderX + 7, y + 6, 0xFFD4ECFF.toInt(), false)
-            clickRegions += ClickRegion(folderX, y, folderW, 20) {
+            val fHover = isInside(mouseX, mouseY, folderX, y, folderW, 19)
+            graphics.fill(folderX, y, folderX + folderW, y + 19, if (fHover) 0xFF283A56.toInt() else 0xFF1D293E.toInt())
+            graphics.outline(folderX, y, folderW, 19, 0xFF5CE1FF.toInt())
+            graphics.text(font, folderLabel, folderX + 7, y + 5, 0xFFD4ECFF.toInt(), false)
+            clickRegions += ClickRegion(folderX, y, folderW, 19) {
                 DmToastHud.openSoundsFolder()
                 settingsFeedback = "✓ Drop any .wav into config/skydreams_sounds!"
                 settingsFeedbackUntilMs = System.currentTimeMillis() + 5_000L
@@ -3892,11 +4560,11 @@ class SkydreamsScreen(
         val clearLabel = if (confirmingClear) "Confirm Clear?" else "Clear DM History"
         val clearW = font.width(clearLabel) + 14
         if (clearX + clearW <= right + 2) {
-            val cHover = isInside(mouseX, mouseY, clearX, y, clearW, 20)
-            graphics.fill(clearX, y, clearX + clearW, y + 20, if (cHover) 0xFF552A2A.toInt() else 0xFF3A2024.toInt())
-            graphics.outline(clearX, y, clearW, 20, 0xFFFF5F5F.toInt())
-            graphics.text(font, clearLabel, clearX + 7, y + 6, 0xFFFFD6D6.toInt(), false)
-            clickRegions += ClickRegion(clearX, y, clearW, 20) {
+            val cHover = isInside(mouseX, mouseY, clearX, y, clearW, 19)
+            graphics.fill(clearX, y, clearX + clearW, y + 19, if (cHover) 0xFF552A2A.toInt() else 0xFF3A2024.toInt())
+            graphics.outline(clearX, y, clearW, 19, 0xFFFF5F5F.toInt())
+            graphics.text(font, clearLabel, clearX + 7, y + 5, 0xFFFFD6D6.toInt(), false)
+            clickRegions += ClickRegion(clearX, y, clearW, 19) {
                 if (confirmingClear) {
                     SocialManager.clearAllDmHistory()
                     pendingClearDmHistoryUntilMs = 0L
@@ -3910,12 +4578,12 @@ class SkydreamsScreen(
             }
         }
 
-        y += 24
-        if (y + 10 <= bottom) {
+        y += 22
+        if (y + 9 <= bottom) {
             val msg = if (settingsFeedback.isNotEmpty() && System.currentTimeMillis() < settingsFeedbackUntilMs) {
                 settingsFeedback
             } else {
-                "Tip: Use /sd gui to move & resize the HUD icon, or bind a hotkey in Controls!"
+                "Tip: Separate extra trigger words with commas; /sd gui moves & resizes HUD icon."
             }
             val msgCol = if (settingsFeedback.isNotEmpty() && System.currentTimeMillis() < settingsFeedbackUntilMs) 0xFF55FF7F.toInt() else 0xFF8C96AA.toInt()
             graphics.text(font, trimToWidth(msg, maxW), left, y, msgCol, false)
@@ -4132,7 +4800,26 @@ class SkydreamsScreen(
 
         // Floating right-click Steam context menu intercepts clicks first!
         if (contextMenuTarget != null) {
+            // Floating Emoji Picker / Autocomplete popup intercepts clicks!
+        val eb = emojiPopupBounds
+        if (eb[2] > 0 && eb[3] > 0) {
             if (event.button() == 0) {
+                for (region in emojiPopupRegions) {
+                    val action = region.onClick ?: continue
+                    if (mx >= region.x && mx < region.x + region.w && my >= region.y && my < region.y + region.h) {
+                        action()
+                        return true
+                    }
+                }
+            }
+            val insideEmoji = mx >= eb[0] && mx < eb[0] + eb[2] && my >= eb[1] && my < eb[1] + eb[3]
+            if (insideEmoji) return true
+            if (emojiPickerOpen) {
+                emojiPickerOpen = false
+            }
+        }
+
+        if (event.button() == 0) {
                 for (region in contextMenuRegions) {
                     val action = region.onClick ?: continue
                     if (mx >= region.x && mx < region.x + region.w && my >= region.y && my < region.y + region.h) {
@@ -4148,6 +4835,25 @@ class SkydreamsScreen(
                 if (event.button() == 0) return true
             } else {
                 return true
+            }
+        }
+
+        // Floating Emoji Picker / Autocomplete popup intercepts clicks!
+        val eb = emojiPopupBounds
+        if (eb[2] > 0 && eb[3] > 0) {
+            if (event.button() == 0) {
+                for (region in emojiPopupRegions) {
+                    val action = region.onClick ?: continue
+                    if (mx >= region.x && mx < region.x + region.w && my >= region.y && my < region.y + region.h) {
+                        action()
+                        return true
+                    }
+                }
+            }
+            val insideEmoji = mx >= eb[0] && mx < eb[0] + eb[2] && my >= eb[1] && my < eb[1] + eb[3]
+            if (insideEmoji) return true
+            if (emojiPickerOpen) {
+                emojiPickerOpen = false
             }
         }
 
@@ -4270,6 +4976,18 @@ class SkydreamsScreen(
     }
 
     override fun keyPressed(event: KeyEvent): Boolean {
+        val nBox = noteEditBox
+        if (!showTutorialOverlay && activeTab == MainTab.SOCIAL && editingNoteTarget != null && nBox != null && nBox.isFocused) {
+            if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
+                commitNoteEdit()
+                return true
+            }
+            if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+                editingNoteTarget = null
+                nBox.visible = false
+                return true
+            }
+        }
         val grpBox = newGroupBox
         if (!showTutorialOverlay && activeTab == MainTab.SOCIAL && activeSocialTab == SocialSubTab.GROUPS && grpBox != null && grpBox.isFocused) {
             if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
@@ -4279,7 +4997,29 @@ class SkydreamsScreen(
         }
         val chatBox = socialChatBox
         if (!showTutorialOverlay && activeTab == MainTab.SOCIAL && chatBox != null && chatBox.isFocused) {
+            val token = SocialEmojis.extractTrailingShortcode(chatBox.value)
+            val matches = if (token != null && !emojiPickerOpen) SocialEmojis.suggest(token, limit = 6) else emptyList()
+            if (matches.isNotEmpty()) {
+                if (event.key() == GLFW.GLFW_KEY_TAB) {
+                    val chosen = matches[emojiSuggestIndex.coerceIn(0, matches.lastIndex)]
+                    insertEmojiIntoChat(chosen, replaceShortcode = true)
+                    return true
+                }
+                if (event.key() == GLFW.GLFW_KEY_UP) {
+                    emojiSuggestIndex = (emojiSuggestIndex - 1 + matches.size) % matches.size
+                    return true
+                }
+                if (event.key() == GLFW.GLFW_KEY_DOWN) {
+                    emojiSuggestIndex = (emojiSuggestIndex + 1) % matches.size
+                    return true
+                }
+            }
+            if (event.key() == GLFW.GLFW_KEY_ESCAPE && emojiPickerOpen) {
+                emojiPickerOpen = false
+                return true
+            }
             if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
+                emojiPickerOpen = false
                 sendActiveSocialMessage()
                 return true
             }
@@ -4288,6 +5028,15 @@ class SkydreamsScreen(
     }
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
+        // Scroll inside the floating Emoji Picker if open & hovered
+        if (!showTutorialOverlay && activeTab == MainTab.SOCIAL && emojiPickerOpen && emojiPickerMaxScrollRow > 0) {
+            val eb = emojiPopupBounds
+            if (mouseX >= eb[0] && mouseX <= eb[0] + eb[2] && mouseY >= eb[1] && mouseY <= eb[1] + eb[3]) {
+                val step = if (scrollY > 0) -1 else 1
+                emojiPickerScrollRow = (emojiPickerScrollRow + step).coerceIn(0, emojiPickerMaxScrollRow)
+                return true
+            }
+        }
         // Independent chat feed scroll when hovering the right-hand Social chat pane
         if (!showTutorialOverlay && activeTab == MainTab.SOCIAL && socialChatMaxScroll > 0 &&
             mouseX >= socialChatPaneLeft && mouseX <= socialChatPaneRight &&
