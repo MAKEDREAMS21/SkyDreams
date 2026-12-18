@@ -130,7 +130,7 @@ object MagicFindRepository {
         return try {
             val stream = MagicFindRepository::class.java.getResourceAsStream(BUNDLED_RESOURCE) ?: return null
             stream.bufferedReader(Charsets.UTF_8).use { reader ->
-                json.decodeFromString<MagicFindRepoData>(reader.readText())
+                json.decodeFromString<MagicFindRepoData>(reader.readText().removePrefix("\uFEFF"))
             }
         } catch (e: Exception) {
             SkydreamsMod.logger.error("Failed to load bundled magic_find.json", e)
@@ -142,7 +142,7 @@ object MagicFindRepository {
         val path = cachePath
         if (!Files.exists(path)) return null
         return try {
-            json.decodeFromString<MagicFindRepoData>(Files.readString(path))
+            json.decodeFromString<MagicFindRepoData>(Files.readString(path).removePrefix("\uFEFF"))
         } catch (_: Exception) {
             null
         }
@@ -163,7 +163,7 @@ object MagicFindRepository {
 
                 val response = client.send(request, HttpResponse.BodyHandlers.ofString())
                 if (response.statusCode() == 200) {
-                    val parsed = json.decodeFromString<MagicFindRepoData>(response.body())
+                    val parsed = json.decodeFromString<MagicFindRepoData>(response.body().removePrefix("\uFEFF"))
                     if (parsed.shards.isNotEmpty() &&
                         parsed.schemaVersion == current.schemaVersion &&
                         parsed.dataVersion > current.dataVersion

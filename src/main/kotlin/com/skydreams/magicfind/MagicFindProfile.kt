@@ -34,10 +34,22 @@ data class MagicFindProfileData(
     var petScore: Int = -1,
     var petScoreMfFromStats: Double = -1.0,
     var ownedPets: MutableSet<String> = mutableSetOf(),
+    var ownedPetRarities: MutableMap<String, String> = mutableMapOf(),
 
     var combatLevel: Int = -1, // -1 = not scanned, 0..60
     var combatMfFromStats: Double = -1.0,
     var elizabethMfLevel: Int = -1, // -1 = not scanned/set, 0..5
+
+    // Tracking stat profile fields (0.3.0-beta.2)
+    var trackingFlatBonusesScanned: Boolean = false,
+    var trackingBeaconFromStats: Double = -1.0,
+    var trackingBeaconSelected: Boolean = false,
+    var brainFoodConsumed: Int = -1, // -1 = unset, 0..5 (+1 Tracking each)
+    var endermanSlayerLevel: Int = -1, // -1 = unset, 9 = +5 Tracking
+    var elusiveHunterLevel: Int = -1, // -1 = unset, 0..2 (+2.5 per lvl up to +5)
+    var centerOfForestTier4: Boolean = false,
+    var hephaestusCakeExpiresAtMs: Long = 0L,
+    var beastslayersCodexRarity: String = "", // "", "COMMON".."LEGENDARY", "MYTHIC"
 
     // Permanent consumables (0.27.3)
     var divineGiftsConsumed: Int = -1, // -1 = unset, 0..5
@@ -60,6 +72,7 @@ data class MagicFindProfileData(
 data class LiveGearSnapshot(
     val scanned: Boolean = false,
     val liveMagicFind: Double? = null,
+    val liveTracking: Double? = null,
     val activePetName: String = "",
 
     // Rods (Looting I-VII in 0.27.3)

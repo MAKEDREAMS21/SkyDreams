@@ -1,0 +1,348 @@
+{
+    "schemaVersion":  1,
+    "dataVersion":  1,
+    "skyblockPatch":  "0.27.3",
+    "shards":  [
+                   {
+                       "id":  "dodo",
+                       "attributeName":  "Tracking",
+                       "shardName":  "Dodo Shard",
+                       "rarity":  "LEGENDARY",
+                       "maxLevel":  10,
+                       "trackingPerLevel":  0.5,
+                       "isGlobal":  true,
+                       "isMultiplier":  false,
+                       "multiplierPercentPerLevel":  0,
+                       "condition":  "Global (All Elusive Mobs)",
+                       "sections":  [
+                                        "ALL",
+                                        "DIANA",
+                                        "FISHING",
+                                        "COMBAT",
+                                        "MINING",
+                                        "FORAGING"
+                                    ],
+                       "matchKeywords":  [
+                                             "dodo",
+                                             "tracking"
+                                         ],
+                       "bzProductId":  "SHARD_DODO",
+                       "ironmanGuide":  "Attribute Fusion / Hunting (Galatea)"
+                   },
+                   {
+                       "id":  "doomspiral",
+                       "attributeName":  "Echo of Tracking",
+                       "shardName":  "Doomspiral Shard",
+                       "rarity":  "LEGENDARY",
+                       "maxLevel":  10,
+                       "trackingPerLevel":  0.1,
+                       "isGlobal":  true,
+                       "isMultiplier":  true,
+                       "multiplierPercentPerLevel":  2,
+                       "condition":  "+20% to all Tracker Shards",
+                       "sections":  [
+                                        "ALL",
+                                        "DIANA",
+                                        "FISHING",
+                                        "COMBAT",
+                                        "MINING",
+                                        "FORAGING"
+                                    ],
+                       "matchKeywords":  [
+                                             "echo of tracking",
+                                             "doomspiral"
+                                         ],
+                       "bzProductId":  "SHARD_DOOMSPIRAL",
+                       "ironmanGuide":  "Attribute Fusion / Hunting (Galatea)"
+                   },
+                   {
+                       "id":  "tiamat",
+                       "attributeName":  "Echo of Echoes",
+                       "shardName":  "Tiamat Shard",
+                       "rarity":  "LEGENDARY",
+                       "maxLevel":  10,
+                       "trackingPerLevel":  0.05,
+                       "isGlobal":  true,
+                       "isMultiplier":  true,
+                       "multiplierPercentPerLevel":  5,
+                       "condition":  "+50% to Echo Shards (boosts Echo of Tracking to +30%)",
+                       "sections":  [
+                                        "ALL",
+                                        "DIANA",
+                                        "FISHING",
+                                        "COMBAT",
+                                        "MINING",
+                                        "FORAGING"
+                                    ],
+                       "matchKeywords":  [
+                                             "echo of echoes",
+                                             "tiamat"
+                                         ],
+                       "bzProductId":  "SHARD_TIAMAT",
+                       "ironmanGuide":  "Attribute Fusion / Hunting (Galatea)"
+                   },
+                   {
+                       "id":  "sphinx",
+                       "attributeName":  "Mythological Tracker",
+                       "shardName":  "Sphinx Shard",
+                       "rarity":  "EPIC",
+                       "maxLevel":  10,
+                       "trackingPerLevel":  0.5,
+                       "isGlobal":  false,
+                       "isMultiplier":  false,
+                       "multiplierPercentPerLevel":  0,
+                       "condition":  "Griffin Burrows",
+                       "sections":  [
+                                        "ALL",
+                                        "DIANA"
+                                    ],
+                       "matchKeywords":  [
+                                             "mythological tracker",
+                                             "sphinx"
+                                         ],
+                       "bzProductId":  "SHARD_SPHINX",
+                       "ironmanGuide":  "Hunt Sphinx (Mythological Ritual)"
+                   },
+                   {
+                       "id":  "nozzlenose",
+                       "attributeName":  "Underwater Tracker",
+                       "shardName":  "Nozzlenose Shard",
+                       "rarity":  "RARE",
+                       "maxLevel":  10,
+                       "trackingPerLevel":  0.5,
+                       "isGlobal":  false,
+                       "isMultiplier":  false,
+                       "multiplierPercentPerLevel":  0,
+                       "condition":  "Fishing Islands",
+                       "sections":  [
+                                        "ALL",
+                                        "FISHING"
+                                    ],
+                       "matchKeywords":  [
+                                             "underwater tracker",
+                                             "nozzlenose"
+                                         ],
+                       "bzProductId":  "SHARD_NOZZLENOSE",
+                       "ironmanGuide":  "Hunt Nozzlenose / Attribute Fusion"
+                   },
+                   {
+                       "id":  "lotum",
+                       "attributeName":  "Lily Tracker",
+                       "shardName":  "Lotum Shard",
+                       "rarity":  "UNCOMMON",
+                       "maxLevel":  10,
+                       "trackingPerLevel":  1,
+                       "isGlobal":  false,
+                       "isMultiplier":  false,
+                       "multiplierPercentPerLevel":  0,
+                       "condition":  "Exploding Lily Pads",
+                       "sections":  [
+                                        "ALL",
+                                        "FISHING"
+                                    ],
+                       "matchKeywords":  [
+                                             "lily tracker",
+                                             "lotum"
+                                         ],
+                       "bzProductId":  "SHARD_LOTUM",
+                       "ironmanGuide":  "Hunt Lotum / Bayou Fishing"
+                   },
+                   {
+                       "id":  "shuddersquid",
+                       "attributeName":  "Yeti Tracker",
+                       "shardName":  "Shuddersquid Shard",
+                       "rarity":  "UNCOMMON",
+                       "maxLevel":  10,
+                       "trackingPerLevel":  0.5,
+                       "isGlobal":  false,
+                       "isMultiplier":  false,
+                       "multiplierPercentPerLevel":  0,
+                       "condition":  "Yeti (Jerry\u0027s Workshop)",
+                       "sections":  [
+                                        "ALL",
+                                        "FISHING"
+                                    ],
+                       "matchKeywords":  [
+                                             "yeti tracker",
+                                             "shuddersquid"
+                                         ],
+                       "bzProductId":  "SHARD_SHUDDERSQUID",
+                       "ironmanGuide":  "Hunt Shuddersquid / Winter Fishing"
+                   },
+                   {
+                       "id":  "sneaky_tiki",
+                       "attributeName":  "Tiki Tracker",
+                       "shardName":  "Sneaky Tiki Shard",
+                       "rarity":  "UNCOMMON",
+                       "maxLevel":  10,
+                       "trackingPerLevel":  0.5,
+                       "isGlobal":  false,
+                       "isMultiplier":  false,
+                       "multiplierPercentPerLevel":  0,
+                       "condition":  "Wiki Tiki (Backwater Bayou)",
+                       "sections":  [
+                                        "ALL",
+                                        "FISHING"
+                                    ],
+                       "matchKeywords":  [
+                                             "tiki tracker",
+                                             "sneaky tiki"
+                                         ],
+                       "bzProductId":  "SHARD_SNEAKY_TIKI",
+                       "ironmanGuide":  "Hunt Sneaky Tiki / Bayou Fishing"
+                   },
+                   {
+                       "id":  "water_snake",
+                       "attributeName":  "Titanoboa Tracker",
+                       "shardName":  "Water Snake Shard",
+                       "rarity":  "UNCOMMON",
+                       "maxLevel":  10,
+                       "trackingPerLevel":  0.5,
+                       "isGlobal":  false,
+                       "isMultiplier":  false,
+                       "multiplierPercentPerLevel":  0,
+                       "condition":  "Titanoboa (Backwater Bayou)",
+                       "sections":  [
+                                        "ALL",
+                                        "FISHING"
+                                    ],
+                       "matchKeywords":  [
+                                             "titanoboa tracker",
+                                             "water snake"
+                                         ],
+                       "bzProductId":  "SHARD_WATER_SNAKE",
+                       "ironmanGuide":  "Hunt Water Snake / Bayou Fishing"
+                   },
+                   {
+                       "id":  "badger",
+                       "attributeName":  "Battle Tracker",
+                       "shardName":  "Badger Shard",
+                       "rarity":  "RARE",
+                       "maxLevel":  10,
+                       "trackingPerLevel":  0.5,
+                       "isGlobal":  false,
+                       "isMultiplier":  false,
+                       "multiplierPercentPerLevel":  0,
+                       "condition":  "Combat Islands",
+                       "sections":  [
+                                        "ALL",
+                                        "COMBAT"
+                                    ],
+                       "matchKeywords":  [
+                                             "battle tracker",
+                                             "badger"
+                                         ],
+                       "bzProductId":  "SHARD_BADGER",
+                       "ironmanGuide":  "Hunt Badger / Attribute Fusion"
+                   },
+                   {
+                       "id":  "gazer",
+                       "attributeName":  "Zealot Tracker",
+                       "shardName":  "Gazer Shard",
+                       "rarity":  "UNCOMMON",
+                       "maxLevel":  10,
+                       "trackingPerLevel":  0.5,
+                       "isGlobal":  false,
+                       "isMultiplier":  false,
+                       "multiplierPercentPerLevel":  0,
+                       "condition":  "Special Zealot (The End)",
+                       "sections":  [
+                                        "ALL",
+                                        "COMBAT"
+                                    ],
+                       "matchKeywords":  [
+                                             "zealot tracker",
+                                             "zealots tracker",
+                                             "gazer"
+                                         ],
+                       "bzProductId":  "SHARD_GAZER",
+                       "ironmanGuide":  "Hunt Gazer (The End)"
+                   },
+                   {
+                       "id":  "ant",
+                       "attributeName":  "Queen Tracker",
+                       "shardName":  "Ant Shard",
+                       "rarity":  "COMMON",
+                       "maxLevel":  10,
+                       "trackingPerLevel":  0.5,
+                       "isGlobal":  false,
+                       "isMultiplier":  false,
+                       "multiplierPercentPerLevel":  0,
+                       "condition":  "Queen Ant",
+                       "sections":  [
+                                        "ALL",
+                                        "COMBAT"
+                                    ],
+                       "matchKeywords":  [
+                                             "queen tracker",
+                                             "ant shard"
+                                         ],
+                       "bzProductId":  "SHARD_ANT",
+                       "ironmanGuide":  "Hunt Ants / Attribute Fusion"
+                   },
+                   {
+                       "id":  "rockmite",
+                       "attributeName":  "Cavernous Tracker",
+                       "shardName":  "Rockmite Shard",
+                       "rarity":  "RARE",
+                       "maxLevel":  10,
+                       "trackingPerLevel":  0.5,
+                       "isGlobal":  false,
+                       "isMultiplier":  false,
+                       "multiplierPercentPerLevel":  0,
+                       "condition":  "Mining Islands (Crystal Hollows / Dwarven)",
+                       "sections":  [
+                                        "ALL",
+                                        "MINING"
+                                    ],
+                       "matchKeywords":  [
+                                             "cavernous tracker",
+                                             "rockmite"
+                                         ],
+                       "bzProductId":  "SHARD_ROCKMITE",
+                       "ironmanGuide":  "Hunt Rockmites (Mining Islands)"
+                   },
+                   {
+                       "id":  "fluffling",
+                       "attributeName":  "Foraging Tracker",
+                       "shardName":  "Fluffling Shard",
+                       "rarity":  "RARE",
+                       "maxLevel":  10,
+                       "trackingPerLevel":  0.5,
+                       "isGlobal":  false,
+                       "isMultiplier":  false,
+                       "multiplierPercentPerLevel":  0,
+                       "condition":  "Foraging Islands (Galatea)",
+                       "sections":  [
+                                        "ALL",
+                                        "FORAGING"
+                                    ],
+                       "matchKeywords":  [
+                                             "foraging tracker",
+                                             "fluffling"
+                                         ],
+                       "bzProductId":  "SHARD_FLUFFLING",
+                       "ironmanGuide":  "Hunt Flufflings (Galatea)"
+                   }
+               ],
+    "defaultSkullTextures":  {
+                                 "shard_fluffling":  "ewogICJ0aW1lc3RhbXAiIDogMTc4MjgzMjk3MDQyNywKICAicHJvZmlsZUlkIiA6ICIxMGUzZmY0NDQ4NDA0MjM4OWY3ZmNjZGY5MzYwYzA0ZSIsCiAgInByb2ZpbGVOYW1lIiA6ICJBSV9BZ2VudCIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9lMGJlMjFjYTE3NDEzMzQ2ZjI2YmMwZTI2NTlmNmY5NTdkOWZhMzdjNmU4MDhjNzkzOGVmNDcxZjRlNmUzZjRmIiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0=",
+                                 "shard_tiamat":  "ewogICJ0aW1lc3RhbXAiIDogMTcyOTcxNDIyNjQ3OSwKICAicHJvZmlsZUlkIiA6ICI0MmIwOTMyZDUwMWI0MWQ1YTM4YjEwOTcxYTYwYmYxMyIsCiAgInByb2ZpbGVOYW1lIiA6ICJBaXJib2x0MDc4IiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzZjMjkyN2M5ZGRhMDdjZTY2YmUwOTMxYmU2NzRjOGVkYTg0ZjJkOWMxMGM4N2JkN2UyMjBlNjNlODhmMDEyZDciCiAgICB9CiAgfQp9",
+                                 "shard_lotum":  "ewogICJ0aW1lc3RhbXAiIDogMTc3ODY1NjE5NzMxMSwKICAicHJvZmlsZUlkIiA6ICIzODY2ZTk1MmIxZWE0M2E4OGE3NGI1NzAxZDVjYTAwNSIsCiAgInByb2ZpbGVOYW1lIiA6ICJGYWtlTWFybG93IiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzQyMGVkZTA3YmI2NmNlZjZiYzBmNTgzYTg1YmMwZjEyZjViNTYwYWNlY2E4NGY4NTk5NGFmOGZjMWQyZDJiZTgiLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ==",
+                                 "shard_ant":  "ewogICJ0aW1lc3RhbXAiIDogMTc4MjIzNDA0Mzk0OCwKICAicHJvZmlsZUlkIiA6ICIzN2VhNTQ5MTE3MTU0NDgzYmY0N2VmNGM3MzMwMWIzYiIsCiAgInByb2ZpbGVOYW1lIiA6ICJSeXV6bG4iLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvODhhNTEyMDg4ODU1NDhmYmJlMDgyNzExNDhkYjM2OTFmNTllMjc1YThkNzIzYmUwOTRiNDRkMzRjY2ZkOWM4NSIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "shard_gazer":  "ewogICJ0aW1lc3RhbXAiIDogMTc4MjIzNDA1NDA0NiwKICAicHJvZmlsZUlkIiA6ICIzMzU3MWJiY2UyMDE0MTRiYmNkMDYyMjEyZTI4MjBlMyIsCiAgInByb2ZpbGVOYW1lIiA6ICJUaGFkb21JbmF0b3I0NzgiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvNDA3YjNjM2QyYzNmZTI1OWQ2OTIwN2ExNGNhNWNkOTk3MTNjNzA5NmJhMTIyYmI0MDMyNmYzNDg5ZTVkMGQ2YyIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "shard_water_snake":  "ewogICJ0aW1lc3RhbXAiIDogMTc4MzY4OTcwNjk0NywKICAicHJvZmlsZUlkIiA6ICI2NmRmYzFmNTRlNTU0ZTZmODJjNTA5ZjM1NTJiYTkwZCIsCiAgInByb2ZpbGVOYW1lIiA6ICJadWFyaWciLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvMWIwNmQxNTE1NWM2MGQwZjBmMjY3YmUwNWM4NDM2YzVhMWU3NjRhOGM4YWNhMjM2YmIzNzIyM2Y0OWQ5YTFkMCIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "shard_doomspiral":  "ewogICJ0aW1lc3RhbXAiIDogMTc4MjIzNDA1MTA5NywKICAicHJvZmlsZUlkIiA6ICI2NGYzZjJjNzk4YTk0YWFjOTdiNWM5Yjc2YmNhN2VlYyIsCiAgInByb2ZpbGVOYW1lIiA6ICJCbGF6ZV9XYXNUYWtlbiIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS8zYTFiYTZiMmI0OWYzYzEyYmFlMjIzNTEzYmU4YThlOTYwNTVlMzhlYzY4YWIxM2ZiODlkYjFiMmVmNjY0MzIxIiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0=",
+                                 "shard_shuddersquid":  "ewogICJ0aW1lc3RhbXAiIDogMTc4MjgzMzYwOTQwMiwKICAicHJvZmlsZUlkIiA6ICJjMWU1NzlmZjc0NjI0OTkzYTI5NTdlNjNjZGU5NDY1NyIsCiAgInByb2ZpbGVOYW1lIiA6ICJNaW5lU2tpbl8xNiIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS81YTRkZmIwYjZjYTdlYTEyZWJmNDA2YzI5MTAxY2NlNjE4N2ZiOGZhZGZlNGU4MjY2NGEyMjVmNDU3NGUyOWU5IiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0=",
+                                 "shard_badger":  "ewogICJ0aW1lc3RhbXAiIDogMTc4NDIxNjQ2MTA3MSwKICAicHJvZmlsZUlkIiA6ICJmZDJlZDMzMzI0Mjk0ZThmOWVlZGNiN2RhMWJiNzlkZSIsCiAgInByb2ZpbGVOYW1lIiA6ICJkcmFtYWdnIiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlL2M5NDIxMTc1Y2IyZDZmOTczMWNjOTlkNDhjMjc1ZWViODUzYzRmYjMyYjU3OTQyMGExZmFiMjJmYmIwZjA1ZTAiLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ==",
+                                 "shard_nozzlenose":  "ewogICJ0aW1lc3RhbXAiIDogMTc4MjIzNDA2NTQ0MSwKICAicHJvZmlsZUlkIiA6ICJlOThhZTBlMTI5MDg0ZDA5OTk0MTg4N2Q2YTk0ZTI2NCIsCiAgInByb2ZpbGVOYW1lIiA6ICJTZXh5SGF1c2VNYXN0ZXIiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvNTYwODgzZmQ4ZjliNWU4ZjQyMWEzYThiMDkxOGFjMGRkN2U2YTNkZWRiMzFhM2IyODgzMjdkNmRhODk2YzBjOSIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "shard_sneaky_tiki":  "ewogICJ0aW1lc3RhbXAiIDogMTc4NDEyNzcyNzQ3NiwKICAicHJvZmlsZUlkIiA6ICIyM2RjZjc3NWQ5YzQ0MGE1ODc3MjE4ZjU3NzNlMTUzNiIsCiAgInByb2ZpbGVOYW1lIiA6ICJEZWx1c2lvblNrZXRjaCIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9kMGZhZDBjMWViNDI2MzM2MTBkZjdlM2YyN2Q3YzM4Y2E5YzNlNjUzMGJmZTFiYWI1YTNkNTIzODgyNGE3MzA3IiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0=",
+                                 "shard_rockmite":  "ewogICJ0aW1lc3RhbXAiIDogMTc4MjgzMjk3Nzg1MSwKICAicHJvZmlsZUlkIiA6ICI3MDYwMDk0OTgyZDc0MTczYTNjZjg1Zjc1NjQ3MGE5YiIsCiAgInByb2ZpbGVOYW1lIiA6ICJpbmV4YWN0b3N0ZW50YXQiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvNWRiYWFiNzRkMWFjZDBhYmU5ZDA0YWJlOTkyODcyNWRlNWQ0NDk1ZmNiNjNiNjQ3MjI4Y2FmNjk0NGMyMDgwMCIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "shard_sphinx":  "ewogICJ0aW1lc3RhbXAiIDogMTc2MTE2NTUwODY0MiwKICAicHJvZmlsZUlkIiA6ICJhNjJmNGM0MWY5Y2M0ZDRhOGEyZjFkY2NjZjZkZmE5NyIsCiAgInByb2ZpbGVOYW1lIiA6ICJCMDBLWSIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS8yNzk5Nzg4MWJkNjkyZjgyYjVjNDYzZmY1NzNjZDQ5ZjMyMzg0MzE1NjFkMWM3YjE0MDFkMjI5YmZiY2EwMmMzIiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0=",
+                                 "shard_dodo":  "ewogICJ0aW1lc3RhbXAiIDogMTczMDMyMTA3MDY3MywKICAicHJvZmlsZUlkIiA6ICJmZjQ3NzI5YmQwZDI0YWYwOThiMTFjMGE3ZTFiMGVlZiIsCiAgInByb2ZpbGVOYW1lIiA6ICJtYXRzY2FuIiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzRiYmM3Mjg0ZWE0MmFmMTg0NTM2MjdkN2RiMzZlNDZkNzg5ODllY2YwZDBjOGYxM2IzMDkwNjE3ZmUyYmRmOWMiLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ==",
+                                 "tracking_hephaestus_cake":  "ewogICJ0aW1lc3RhbXAiIDogMTc4MDkwNjI3Nzk5MywKICAicHJvZmlsZUlkIiA6ICI2NDEwZjRiZjMwNDU0OTdmODBjZDI4NWIyYmJiNTk5NSIsCiAgInByb2ZpbGVOYW1lIiA6ICJNaW5lU2tpbl8xNSIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS8zYjhhM2UyMmQ5N2MwMzFhM2YyZjg3Yzg1ZjgzMWI0YWJmYTQ3MzU4ZDMyNDljYWMwNDNhYmU5OTlmNTQ5YWI2IiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0=",
+                                 "consumable_celestial_jar":  "ewogICJ0aW1lc3RhbXAiIDogMTc3MjE1OTE4NjcwNywKICAicHJvZmlsZUlkIiA6ICJhODc1ZTI3NjZjOTc0N2Y5OTM3YzBmMzNhMWQ3N2JmMCIsCiAgInByb2ZpbGVOYW1lIiA6ICJzcGlmZnRvcGlhMTAiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvNWUzODY0Nzk1Y2MwYzk0N2Q0M2E1Y2ZkMTlkZjI0YzA4YTA3ZWQ3ZmRhZTFhOWY5YWRhOTlkMmY4NjQ1NGEwOCIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "tracking_brain_food":  "ewogICJ0aW1lc3RhbXAiIDogMTc1MjUyMjI0NjU5MCwKICAicHJvZmlsZUlkIiA6ICJlZDUzZGQ4MTRmOWQ0YTNjYjRlYjY1MWRjYmE3N2U2NiIsCiAgInByb2ZpbGVOYW1lIiA6ICI0MTQxNDE0MWgiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvODY3ZTI3YTI1NmNkYjdiNzQxZGJmZTg0MTlmNWYzZDg5YmRmYmQ1MmExYjNmMGZkYjljOTVlZGVlYWZjMWYzZiIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "tracking_future_calories":  "ewogICJ0aW1lc3RhbXAiIDogMTY4MDIyMjM4ODEyOSwKICAicHJvZmlsZUlkIiA6ICJiMTM1MDRmMjMxOGI0OWNjYWFkZDcyYWVhYmMyNTQ1MCIsCiAgInByb2ZpbGVOYW1lIiA6ICJUeXBrZW4iLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvZWFlOTU0MGM1NjkwZDU0NTQzNGQ2NmFjOWEyMGIxMmFkMDIwZDVlM2YwZmI1MjcyYjIzOTdiYmFlZDY5NjFlMCIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9"
+                             }
+}

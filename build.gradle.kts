@@ -59,6 +59,9 @@ tasks.processResources {
     from("data/magic_find.json") {
         into("assets/skydreams/data")
     }
+    from("data/tracking.json") {
+        into("assets/skydreams/data")
+    }
 }
 
 java {

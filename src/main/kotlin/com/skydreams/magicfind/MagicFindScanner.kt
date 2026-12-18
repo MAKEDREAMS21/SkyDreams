@@ -1,6 +1,7 @@
 package com.skydreams.magicfind
 
 import com.skydreams.mixin.PlayerTabOverlayAccessor
+import com.skydreams.tracking.TrackingRepository
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
 import net.minecraft.client.Minecraft
@@ -14,6 +15,7 @@ import kotlin.math.roundToInt
 object MagicFindScanner {
     private val FORMATTING_REGEX = Regex("§.")
     private val MAGIC_FIND_TAB_REGEX = Regex("Magic Find:\\s*✯?\\s*([0-9.,]+)", RegexOption.IGNORE_CASE)
+    private val TRACKING_TAB_REGEX = Regex("Tracking:\\s*[^0-9\\n]{0,4}\\s*([0-9.,]+)", RegexOption.IGNORE_CASE)
     private val COMBAT_LEVEL_REGEX = Regex("Combat\\s+(\\d+|LX|L[XV]?I{0,3}|XL|X{1,3}V?I{0,3}|IX|V?I{1,3})\\b", RegexOption.IGNORE_CASE)
     private val PET_SCORE_REGEX = Regex("Pet Score:\\s*([0-9,]+)", RegexOption.IGNORE_CASE)
     private val LEVEL_SLASH_REGEX = Regex("(\\d+)\\s*/\\s*10")
@@ -209,6 +211,7 @@ object MagicFindScanner {
 
         // Read Tab List columns AND Tab List Footer/Header (where Cookie Buff & God Potion live!)
         var liveMf: Double? = null
+        var liveTracking: Double? = null
         var activePet = ""
         var profileChanged = false
         val profile = MagicFindProfile.data
@@ -240,6 +243,10 @@ object MagicFindScanner {
 
             MAGIC_FIND_TAB_REGEX.find(line)?.let { m ->
                 liveMf = m.groupValues[1].replace(",", "").toDoubleOrNull()
+            }
+
+            TRACKING_TAB_REGEX.find(line)?.let { m ->
+                liveTracking = m.groupValues[1].replace(",", "").toDoubleOrNull()
             }
 
             if (line.contains("Cookie Buff", ignoreCase = true)) {
@@ -311,6 +318,7 @@ object MagicFindScanner {
         MagicFindProfile.live = LiveGearSnapshot(
             scanned = true,
             liveMagicFind = liveMf,
+            liveTracking = liveTracking,
             activePetName = activePet,
             lavaRodName = lavaRodName,
             lavaRodLooting = lavaRodLooting,
@@ -338,6 +346,7 @@ object MagicFindScanner {
     private fun isTrackedMenuTitle(title: String): Boolean {
         val lower = title.lowercase()
         return ("magic find" in lower && ("flat bonuses" in lower || "bonuses" in lower || "breakdown" in lower)) ||
+            ("tracking" in lower && ("flat bonuses" in lower || "bonuses" in lower || "breakdown" in lower)) ||
             isAccessoryBagTitle(lower) ||
             "attribute" in lower ||
             "hunting box" in lower ||
@@ -349,7 +358,9 @@ object MagicFindScanner {
             "account & profile upgrades" in lower ||
             "profile upgrades" in lower ||
             "your skills" in lower ||
-            lower == "skills"
+            lower == "skills" ||
+            "slayer" in lower ||
+            "heart of the forest" in lower
     }
 
     private fun isAccessoryBagTitle(lower: String): Boolean {
@@ -399,6 +410,8 @@ object MagicFindScanner {
         when {
             "magic find" in lowerTitle && ("flat bonuses" in lowerTitle || "bonuses" in lowerTitle || "breakdown" in lowerTitle) ->
                 scanMagicFindFlatBonuses(stacks)
+            "tracking" in lowerTitle && ("flat bonuses" in lowerTitle || "bonuses" in lowerTitle || "breakdown" in lowerTitle) ->
+                scanTrackingFlatBonuses(stacks)
             isAccessoryBagTitle(lowerTitle) -> scanAccessoryBag(stacks)
             "attribute" in lowerTitle || "hunting box" in lowerTitle || "shards" in lowerTitle -> scanAttributeShards(stacks)
             "beacon" in lowerTitle -> scanBeaconMenu(title, stacks)
@@ -406,6 +419,8 @@ object MagicFindScanner {
             "active effects" in lowerTitle || "booster cookie" in lowerTitle -> scanEffectsMenu(stacks)
             "account & profile upgrades" in lowerTitle || "profile upgrades" in lowerTitle -> scanElizabethMenu(stacks)
             "your skills" in lowerTitle || lowerTitle == "skills" -> scanSkillsMenu(stacks)
+            "slayer" in lowerTitle -> scanSlayerMenu(stacks)
+            "heart of the forest" in lowerTitle -> scanHotfMenu(stacks)
         }
     }
 
@@ -544,6 +559,109 @@ object MagicFindScanner {
         }
     }
 
+    /**
+     * Scans Hypixel's "Tracking ➜ Flat Bonuses" menu (/stats -> Tracking -> Flat Bonuses),
+     * auto-filling Beacon, Enderman Slayer IX, Brain Food, Diana's Bookshelf, Celestial Mason Jar,
+     * Hephaestus' Century Cake, Dodo Shard, Future Calories Talisman, and Beastslayer's Codex!
+     */
+    private fun scanTrackingFlatBonuses(stacks: List<ItemStack>) {
+        val profile = MagicFindProfile.data
+        var foundBeacon = false
+        var foundAnyBonus = false
+
+        for (stack in stacks) {
+            val rawName = stripFormatting(stack.hoverName.string).trim()
+            val name = rawName.trimStart { !it.isLetterOrDigit() }
+            val lower = name.lowercase()
+            val lore = getLoreLines(stack)
+
+            var value: Double? = null
+            for (line in lore) {
+                FLAT_BONUS_VALUE_REGEX.find(line)?.let { m ->
+                    value = m.groupValues[1].replace(",", "").toDoubleOrNull()
+                }
+            }
+            val v = value ?: continue
+            foundAnyBonus = true
+
+            when {
+                "beacon" in lower -> {
+                    foundBeacon = true
+                    profile.beaconScanned = true
+                    profile.trackingBeaconFromStats = v
+                    profile.beaconFuelActive = v > 0.0
+                    profile.trackingBeaconSelected = v > 0.0
+                    if (v >= 3.0) {
+                        profile.beaconTier = 5
+                        profile.beaconScorchedCrystal = true
+                    } else if (v > 0.0) {
+                        profile.beaconTier = maxOf(profile.beaconTier, (v / 0.5).roundToInt().coerceIn(1, 5))
+                    }
+                }
+                "enderman slayer" in lower || "voidgloom" in lower -> {
+                    if (v >= 5.0) {
+                        profile.endermanSlayerLevel = 9
+                    }
+                }
+                "brain food" in lower -> {
+                    profile.brainFoodConsumed = v.roundToInt().coerceIn(0, 5)
+                    MagicFindIcons.capture("tracking_brain_food", stack)
+                }
+                "diana's bookshelf" in lower || "dianas bookshelf" in lower -> {
+                    profile.dianasBookshelfConsumed = v > 0.0
+                    profile.manualOverrides["perm_dianas_bookshelf"] = v > 0.0
+                }
+                "celestial mason jar" in lower || "mason jar" in lower -> {
+                    profile.celestialMasonJarActive = v > 0.0
+                    profile.manualOverrides["consumable_celestial_jar"] = v > 0.0
+                    MagicFindIcons.capture("consumable_celestial_jar", stack)
+                }
+                "hephaestus" in lower || "century cake" in lower -> {
+                    if (v > 0.0 && profile.hephaestusCakeExpiresAtMs <= System.currentTimeMillis()) {
+                        profile.hephaestusCakeExpiresAtMs = System.currentTimeMillis() + 24L * 3_600_000L
+                    }
+                    MagicFindIcons.capture("tracking_hephaestus_cake", stack)
+                }
+                "dodo" in lower || lower == "tracking" || "attribute" in lower -> {
+                    profile.shardsScanned = true
+                    val lvl = (v / 0.5).roundToInt().coerceIn(0, 10)
+                    profile.shardLevels["dodo"] = maxOf(profile.shardLevels["dodo"] ?: 0, lvl)
+                }
+                "future calories" in lower -> {
+                    if (v > 0.0) {
+                        profile.accessoriesScanned = true
+                        profile.obtainedAccessoryIds.add("FUTURE_CALORIES")
+                        MagicFindIcons.capture("tracking_future_calories", stack)
+                    }
+                }
+                "beastslayer" in lower -> {
+                    if (v > 0.0) {
+                        profile.accessoriesScanned = true
+                        profile.obtainedAccessoryIds.add("BEASTSLAYERS_CODEX")
+                        val inferredRarity = when {
+                            v >= 2.0 -> "MYTHIC"
+                            v >= 1.0 -> "LEGENDARY"
+                            else -> profile.beastslayersCodexRarity
+                        }
+                        if (inferredRarity.isNotBlank()) {
+                            profile.beastslayersCodexRarity = pickHigherRarity(profile.beastslayersCodexRarity, inferredRarity)
+                        }
+                        MagicFindIcons.capture("tracking_beastslayers_codex", stack)
+                    }
+                }
+            }
+        }
+
+        if (foundAnyBonus) {
+            profile.trackingFlatBonusesScanned = true
+            if (!foundBeacon && profile.trackingBeaconFromStats >= 0.0) {
+                profile.trackingBeaconFromStats = 0.0
+                profile.trackingBeaconSelected = false
+            }
+            MagicFindProfile.save()
+        }
+    }
+
     private fun scanAccessoryBag(stacks: List<ItemStack>) {
         val profile = MagicFindProfile.data
         val repo = MagicFindRepository.current
@@ -583,6 +701,19 @@ object MagicFindScanner {
                 MagicFindIcons.capture("acc_$lineId", stack)
             }
 
+            // Tracking accessories (Future Calories Talisman & Beastslayer's Codex rarity)
+            if (sbId == "FUTURE_CALORIES" || sbId == "FUTURE_CALORIES_TALISMAN" || cleanName.contains("future calories")) {
+                profile.obtainedAccessoryIds.add("FUTURE_CALORIES")
+                MagicFindIcons.capture("tracking_future_calories", stack)
+            }
+            if (sbId == "BEASTSLAYERS_CODEX" || cleanName.contains("beastslayer's codex")) {
+                profile.obtainedAccessoryIds.add("BEASTSLAYERS_CODEX")
+                extractRarity(lore)?.let { rarity ->
+                    profile.beastslayersCodexRarity = pickHigherRarity(profile.beastslayersCodexRarity, rarity)
+                }
+                MagicFindIcons.capture("tracking_beastslayers_codex", stack)
+            }
+
             // Also match by exact accessory display name (handles Hypixel ID aliases like Shark Tooth Necklace -> Shark Tooth Heirloom)
             for ((knownName, canonicalId, lineId) in nameToTierIdAndLine) {
                 if (cleanName == knownName || cleanName.endsWith(" $knownName")) {
@@ -601,7 +732,8 @@ object MagicFindScanner {
 
     private fun scanAttributeShards(stacks: List<ItemStack>) {
         val profile = MagicFindProfile.data
-        val shardDefs = MagicFindRepository.current.shards
+        val mfShardDefs = MagicFindRepository.current.shards
+        val trackingShardDefs = TrackingRepository.current.shards
         var changed = false
 
         for (stack in stacks) {
@@ -614,7 +746,8 @@ object MagicFindScanner {
                 lowerName.contains("next page") || lowerName.contains("previous page")
             ) continue
 
-            for (def in shardDefs) {
+            // Scan Magic Find shards
+            for (def in mfShardDefs) {
                 val matchesName = def.matchKeywords.any { kw ->
                     lowerName == kw || lowerName.startsWith("$kw ") || lowerName.contains(kw)
                 }
@@ -634,7 +767,39 @@ object MagicFindScanner {
                             changed = true
                         }
                     }
-                    // Capture the real in-game SkyBlock shard skull icon!
+                    MagicFindIcons.capture("shard_${def.id}", stack)
+                    if (!profile.shardsScanned) {
+                        profile.shardsScanned = true
+                        changed = true
+                    }
+                }
+            }
+
+            // Scan Tracking shards (protect "tracking" keyword so it never collides with "echo of tracking")
+            for (def in trackingShardDefs) {
+                val matchesName = def.matchKeywords.any { kw ->
+                    if (kw == "tracking") {
+                        lowerName == "tracking" || lowerName.startsWith("tracking ")
+                    } else {
+                        lowerName == kw || lowerName.startsWith("$kw ") || lowerName.contains(kw)
+                    }
+                }
+                val matchesLore = def.matchKeywords.any { kw ->
+                    kw != "tracking" && lowerLore.contains(kw)
+                } && (lowerLore.contains("tracking") || lowerLore.contains("tracker") || lowerLore.contains("echo") || lowerLore.contains("shard") || lowerLore.contains("level"))
+
+                if (matchesName || matchesLore) {
+                    val level = extractAttributeLevel(name, lore)
+                    val prev = profile.shardLevels[def.id]
+                    if (prev == null || level > prev) {
+                        profile.shardLevels[def.id] = level.coerceIn(0, def.maxLevel)
+                        changed = true
+                    }
+                    val rarity = extractRarity(lore) ?: def.rarity
+                    if (profile.shardRarities[def.id] != rarity) {
+                        profile.shardRarities[def.id] = rarity
+                        changed = true
+                    }
                     MagicFindIcons.capture("shard_${def.id}", stack)
                     if (!profile.shardsScanned) {
                         profile.shardsScanned = true
@@ -653,6 +818,7 @@ object MagicFindScanner {
         val profile = MagicFindProfile.data
         var tier = profile.beaconTier
         var mfSelected = profile.beaconMagicFindSelected
+        var trackingSelected = profile.trackingBeaconSelected
         var fuelActive = false
         var scorched = profile.beaconScorchedCrystal
         var parsedDurationMs = -1L
@@ -694,9 +860,10 @@ object MagicFindScanner {
                     scorched = line.contains("Scorched", ignoreCase = true)
                 }
 
-                // Stat selector tooltip: "Current Stat: Magic Find" or "+2.5 ✯ Magic Find"
+                // Stat selector tooltip: "Current Stat: Magic Find" or "Current Stat: Tracking"
                 if (line.contains("Current Stat:", ignoreCase = true) || line.contains("Selected Stat:", ignoreCase = true)) {
                     mfSelected = line.contains("Magic Find", ignoreCase = true)
+                    trackingSelected = line.contains("Tracking", ignoreCase = true)
                 }
                 BEACON_STAT_VALUE_REGEX.find(line)?.let { m ->
                     val mfVal = m.groupValues[1].toDoubleOrNull()
@@ -718,12 +885,20 @@ object MagicFindScanner {
                 (joined.contains("Selected", ignoreCase = true) || joined.contains("Active", ignoreCase = true))
             ) {
                 mfSelected = true
+                trackingSelected = false
+            }
+            if (name.contains("Tracking", ignoreCase = true) &&
+                (joined.contains("Selected", ignoreCase = true) || joined.contains("Active", ignoreCase = true))
+            ) {
+                trackingSelected = true
+                mfSelected = false
             }
         }
 
         profile.beaconScanned = true
         if (tier > 0) profile.beaconTier = tier.coerceIn(1, 5)
         profile.beaconMagicFindSelected = mfSelected
+        profile.trackingBeaconSelected = trackingSelected
         profile.beaconFuelActive = fuelActive
         profile.beaconScorchedCrystal = scorched
         if (parsedDurationMs >= 0L) {
@@ -760,6 +935,16 @@ object MagicFindScanner {
                 if (petName.isNotEmpty()) {
                     if (profile.ownedPets.add(petName)) {
                         changed = true
+                    }
+                    extractRarity(lore)?.let { rarity ->
+                        val normKey = petName.lowercase()
+                            .removeSuffix("✦")
+                            .trim()
+                        val best = pickHigherRarity(profile.ownedPetRarities[normKey].orEmpty(), rarity)
+                        if (profile.ownedPetRarities[normKey] != best) {
+                            profile.ownedPetRarities[normKey] = best
+                            changed = true
+                        }
                     }
                     when {
                         petName.contains("Baby Yeti", ignoreCase = true) -> MagicFindIcons.capture("pet_baby_yeti", stack)
@@ -832,10 +1017,49 @@ object MagicFindScanner {
         }
     }
 
+    private fun scanSlayerMenu(stacks: List<ItemStack>) {
+        val profile = MagicFindProfile.data
+        for (stack in stacks) {
+            val name = stripFormatting(stack.hoverName.string)
+            if (!name.contains("Voidgloom", ignoreCase = true) && !name.contains("Enderman Slayer", ignoreCase = true)) continue
+            val lore = getLoreLines(stack)
+            val joined = lore.joinToString("\n")
+            val match = Regex("Enderman Slayer\\s+LVL\\s+(\\d+)", RegexOption.IGNORE_CASE).find(joined)
+                ?: Regex("Level\\s+(\\d+|IX|VIII|VII|VI|V|IV|III|II|I)\\b", RegexOption.IGNORE_CASE).find(joined)
+            val lvl = match?.let { parseRomanOrInt(it.groupValues[1]) }
+                ?: if (lore.any { it.contains("MAXED", ignoreCase = true) }) 9 else -1
+            if (lvl in 0..9 && lvl > profile.endermanSlayerLevel) {
+                profile.endermanSlayerLevel = lvl
+                MagicFindProfile.save()
+                return
+            }
+        }
+    }
+
+    private fun scanHotfMenu(stacks: List<ItemStack>) {
+        val profile = MagicFindProfile.data
+        for (stack in stacks) {
+            val name = stripFormatting(stack.hoverName.string)
+            if (!name.contains("Center of the Forest", ignoreCase = true)) continue
+            val lore = getLoreLines(stack)
+            val lvl = extractAttributeLevel(name, lore)
+            if (lvl >= 4 && !profile.centerOfForestTier4) {
+                profile.centerOfForestTier4 = true
+                MagicFindProfile.save()
+                return
+            }
+        }
+    }
+
     private fun handleChatMessage(clean: String) {
         val profile = MagicFindProfile.data
         if (clean.contains("Century Cake", ignoreCase = true) && clean.contains("Magic Find", ignoreCase = true)) {
             profile.centuryCakeExpiresAtMs = System.currentTimeMillis() + 48L * 3_600_000L
+            MagicFindProfile.save()
+        } else if ((clean.contains("Century Cake", ignoreCase = true) || clean.contains("Hephaestus", ignoreCase = true)) &&
+            clean.contains("Tracking", ignoreCase = true)
+        ) {
+            profile.hephaestusCakeExpiresAtMs = System.currentTimeMillis() + 48L * 3_600_000L
             MagicFindProfile.save()
         } else if (clean.contains("You consumed a Booster Cookie", ignoreCase = true)) {
             profile.boosterCookieActive = true
@@ -882,6 +1106,7 @@ object MagicFindScanner {
         for (line in lore.asReversed()) {
             val upper = line.uppercase()
             when {
+                "MYTHIC" in upper -> return "MYTHIC"
                 "LEGENDARY" in upper -> return "LEGENDARY"
                 "EPIC" in upper -> return "EPIC"
                 "RARE" in upper -> return "RARE"
@@ -890,6 +1115,18 @@ object MagicFindScanner {
             }
         }
         return null
+    }
+
+    private fun pickHigherRarity(a: String, b: String): String {
+        val rank = mapOf(
+            "COMMON" to 1,
+            "UNCOMMON" to 2,
+            "RARE" to 3,
+            "EPIC" to 4,
+            "LEGENDARY" to 5,
+            "MYTHIC" to 6,
+        )
+        return if ((rank[b.uppercase()] ?: 0) >= (rank[a.uppercase()] ?: 0)) b.uppercase() else a.uppercase()
     }
 
     private fun extractAttributeLevel(name: String, lore: List<String>): Int {

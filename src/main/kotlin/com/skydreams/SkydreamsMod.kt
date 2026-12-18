@@ -5,6 +5,8 @@ import com.skydreams.config.SkydreamsConfig
 import com.skydreams.magicfind.MagicFindProfile
 import com.skydreams.magicfind.MagicFindRepository
 import com.skydreams.magicfind.MagicFindScanner
+import com.skydreams.tracking.TrackingRepository
+import com.skydreams.update.UpdateChecker
 import net.fabricmc.api.ClientModInitializer
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -18,8 +20,10 @@ object SkydreamsMod : ClientModInitializer {
     override fun onInitializeClient() {
         SkydreamsConfig.load()
         MagicFindRepository.init()
+        TrackingRepository.init()
         MagicFindProfile.load()
         MagicFindScanner.init()
+        UpdateChecker.init()
         SkydreamsCommand.init()
 
         logger.info("$MOD_NAME initialized for Minecraft 26.2.")

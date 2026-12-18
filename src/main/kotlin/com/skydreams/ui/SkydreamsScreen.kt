@@ -2,6 +2,7 @@ package com.skydreams.ui
 
 import com.skydreams.config.SkydreamsConfig
 import com.skydreams.config.UiStyle
+import com.skydreams.config.UpdateStream
 import com.skydreams.magicfind.CheckStatus
 import com.skydreams.magicfind.MagicFindCatalog
 import com.skydreams.magicfind.MagicFindCategory
@@ -13,12 +14,18 @@ import com.skydreams.magicfind.MagicFindRepository
 import com.skydreams.magicfind.MagicFindScanner
 import com.skydreams.magicfind.MagicFindSection
 import com.skydreams.magicfind.MagicFindUpgrade
+import com.skydreams.tracking.TrackingCatalog
+import com.skydreams.tracking.TrackingRepository
+import com.skydreams.tracking.TrackingSection
+import com.skydreams.update.UpdateChecker
+import com.skydreams.update.UpdateStatus
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
@@ -26,6 +33,7 @@ import kotlin.math.roundToInt
 
 class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
     private enum class MainTab {
+        ABOUT,
         TRACKING,
         MAGIC_FIND,
         UPGRADES,
@@ -41,6 +49,16 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
     private enum class UpgradeSortMode {
         COINS_PER_MF,
         CHEAPEST_TOTAL,
+    }
+
+    private enum class UpgradeStatMode {
+        MAGIC_FIND,
+        TRACKING,
+    }
+
+    private enum class SettingsSubTab {
+        GENERAL,
+        GUI,
     }
 
     private data class SidebarItem(
@@ -63,12 +81,37 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         val onClick: (() -> Unit)? = null,
     )
 
-    private var activeTab: MainTab = MainTab.MAGIC_FIND
+    private data class ColorPreset(val name: String, val rgb: Int)
+
+    private val bgColorPresets = listOf(
+        ColorPreset("Midnight", 0x0E1118),
+        ColorPreset("Obsidian", 0x070709),
+        ColorPreset("Slate", 0x171E2B),
+        ColorPreset("Abyss", 0x0A1626),
+        ColorPreset("Amethyst", 0x170E24),
+        ColorPreset("Forest", 0x0C1B15),
+    )
+
+    private val accentColorPresets = listOf(
+        ColorPreset("Auto", 0x000000),
+        ColorPreset("Cyan", 0x5CE1FF),
+        ColorPreset("Purple", 0xB87BFF),
+        ColorPreset("Green", 0x55FF7F),
+        ColorPreset("Gold", 0xFFD155),
+        ColorPreset("Pink", 0xFF85C8),
+        ColorPreset("Red", 0xFF5555),
+    )
+
+    private var activeTab: MainTab = MainTab.ABOUT
     private var activeMfSection: MagicFindSection = MagicFindSection.ALL
-    private var magicFindExpanded: Boolean = true
+    private var activeTrackingSection: TrackingSection = TrackingSection.ALL
+    private var trackingExpanded: Boolean = false
+    private var magicFindExpanded: Boolean = false
     private var fishingExpanded: Boolean = false
     private var statusFilter: StatusFilter = StatusFilter.ALL
     private var upgradeSortMode: UpgradeSortMode = UpgradeSortMode.COINS_PER_MF
+    private var upgradeStatMode: UpgradeStatMode = UpgradeStatMode.MAGIC_FIND
+    private var settingsSubTab: SettingsSubTab = SettingsSubTab.GENERAL
     private var showTutorialOverlay: Boolean = !SkydreamsConfig.data.completedSetupTutorial
 
     private var searchQuery: String = ""
@@ -87,10 +130,17 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
     private var scrollTrackHeight = 0
     private var scrollThumbHeight = 0
 
+    // Draggable opacity slider geometry (Settings -> GUI)
+    private var draggingOpacitySlider: Boolean = false
+    private var opacitySliderX = 0
+    private var opacitySliderY = 0
+    private var opacitySliderW = 0
+    private var opacitySliderH = 0
+
     private var panelX = 0
     private var panelY = 0
-    private var panelWidth = 540
-    private var panelHeight = 320
+    private var panelWidth = 560
+    private var panelHeight = 330
 
     private val headerHeight = 36
     private val sidebarWidth = 124
@@ -107,11 +157,13 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         if (!hasScannedOnOpen) {
             hasScannedOnOpen = true
             MagicFindIcons.clearFallbacks()
+            TrackingCatalog.refreshSymbolCache()
             MagicFindScanner.scanLiveState()
         }
 
-        panelWidth = minOf(560, width - 20).coerceAtLeast(340)
-        panelHeight = minOf(330, height - 20).coerceAtLeast(220)
+        val isModern = SkydreamsConfig.data.uiStyle == UiStyle.MODERN
+        panelWidth = minOf(if (isModern) 620 else 560, width - 16).coerceAtLeast(340)
+        panelHeight = minOf(if (isModern) 344 else 330, height - 16).coerceAtLeast(220)
         panelX = (width - panelWidth) / 2
         panelY = (height - panelHeight) / 2
 
@@ -142,30 +194,115 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         }
     }
 
+    private fun updatePanelBounds() {
+        val isModern = SkydreamsConfig.data.uiStyle == UiStyle.MODERN
+        val targetW = minOf(if (isModern) 620 else 560, width - 16).coerceAtLeast(340)
+        val targetH = minOf(if (isModern) 344 else 330, height - 16).coerceAtLeast(220)
+        if (targetW != panelWidth || targetH != panelHeight) {
+            panelWidth = targetW
+            panelHeight = targetH
+            panelX = (width - panelWidth) / 2
+            panelY = (height - panelHeight) / 2
+            searchBox?.let { box ->
+                val searchW = minOf(145, panelWidth - sidebarWidth - 110).coerceAtLeast(80)
+                box.x = panelX + panelWidth - searchW - 10
+                box.y = panelY + (headerHeight - 18) / 2
+                box.width = searchW
+            }
+        }
+    }
+
     private fun resetScroll() {
         targetScroll = 0.0
         visualScroll = 0.0
         draggingScrollbar = false
     }
 
+    private fun resolveAccent(defaultAccent: Int): Int {
+        val cfg = SkydreamsConfig.data
+        return if (cfg.uiStyle == UiStyle.MODERN && cfg.accentColorRgb != 0) {
+            (0xFF shl 24) or (cfg.accentColorRgb and 0xFFFFFF)
+        } else {
+            defaultAccent
+        }
+    }
+
+    private fun argb(rgb: Int, alphaFraction: Double): Int {
+        val a = (alphaFraction.coerceIn(0.0, 1.0) * 255.0).roundToInt().coerceIn(0, 255)
+        return (a shl 24) or (rgb and 0xFFFFFF)
+    }
+
+    private fun shiftBrightness(rgb: Int, delta: Int): Int {
+        val r = (((rgb shr 16) and 0xFF) + delta).coerceIn(0, 255)
+        val g = (((rgb shr 8) and 0xFF) + delta).coerceIn(0, 255)
+        val b = ((rgb and 0xFF) + delta).coerceIn(0, 255)
+        return (r shl 16) or (g shl 8) or b
+    }
+
     private fun buildSidebarItems(): List<SidebarItem> {
         val items = mutableListOf<SidebarItem>()
 
+        val hasUpdate = UpdateChecker.status == UpdateStatus.UPDATE_AVAILABLE
         items += SidebarItem(
-            id = "tracking",
-            label = "Tracking",
+            id = "about",
+            label = if (hasUpdate) "✦ About (!)" else "✦ About",
             indentLevel = 0,
-            themeColor = 0xFFB87BFF.toInt(),
-            active = activeTab == MainTab.TRACKING,
+            themeColor = if (hasUpdate) 0xFFFF7A7A.toInt() else 0xFF5CE1FF.toInt(),
+            active = activeTab == MainTab.ABOUT,
             onClick = {
-                activeTab = MainTab.TRACKING
+                activeTab = MainTab.ABOUT
                 resetScroll()
             },
         )
 
         items += SidebarItem(
+            id = "tracking",
+            label = "${TrackingCatalog.SYMBOL} Tracking",
+            indentLevel = 0,
+            themeColor = TrackingSection.ALL.accentColor,
+            expandable = true,
+            expanded = trackingExpanded,
+            active = activeTab == MainTab.TRACKING && activeTrackingSection == TrackingSection.ALL,
+            onClick = {
+                if (activeTab == MainTab.TRACKING && activeTrackingSection == TrackingSection.ALL) {
+                    trackingExpanded = !trackingExpanded
+                } else {
+                    activeTab = MainTab.TRACKING
+                    activeTrackingSection = TrackingSection.ALL
+                    trackingExpanded = true
+                    magicFindExpanded = false
+                }
+                resetScroll()
+            },
+        )
+
+        if (trackingExpanded) {
+            val trackingSubSections = listOf(
+                TrackingSection.DIANA,
+                TrackingSection.FISHING,
+                TrackingSection.COMBAT,
+                TrackingSection.MINING,
+                TrackingSection.FORAGING,
+            )
+            for (sec in trackingSubSections) {
+                items += SidebarItem(
+                    id = "tr_${sec.id.lowercase()}",
+                    label = sec.label,
+                    indentLevel = 1,
+                    themeColor = sec.accentColor,
+                    active = activeTab == MainTab.TRACKING && activeTrackingSection == sec,
+                    onClick = {
+                        activeTab = MainTab.TRACKING
+                        activeTrackingSection = sec
+                        resetScroll()
+                    },
+                )
+            }
+        }
+
+        items += SidebarItem(
             id = "magic_find",
-            label = "Magic Find",
+            label = "✯ Magic Find",
             indentLevel = 0,
             themeColor = MagicFindSection.ALL.accentColor,
             expandable = true,
@@ -178,6 +315,7 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
                     activeTab = MainTab.MAGIC_FIND
                     activeMfSection = MagicFindSection.ALL
                     magicFindExpanded = true
+                    trackingExpanded = false
                 }
                 resetScroll()
             },
@@ -260,11 +398,16 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
 
         items += SidebarItem(
             id = "upgrades",
-            label = "Upgrades",
+            label = "▲ Upgrades",
             indentLevel = 0,
             themeColor = 0xFFFFD155.toInt(),
             active = activeTab == MainTab.UPGRADES,
             onClick = {
+                if (activeTab == MainTab.TRACKING) {
+                    upgradeStatMode = UpgradeStatMode.TRACKING
+                } else if (activeTab == MainTab.MAGIC_FIND) {
+                    upgradeStatMode = UpgradeStatMode.MAGIC_FIND
+                }
                 activeTab = MainTab.UPGRADES
                 if (!SkydreamsConfig.data.ironmanMode) {
                     MagicFindPriceService.ensureLoadedAsync()
@@ -275,7 +418,7 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
 
         items += SidebarItem(
             id = "settings",
-            label = "Settings",
+            label = "⚙ Settings",
             indentLevel = 0,
             themeColor = 0xFFC8D0E0.toInt(),
             active = activeTab == MainTab.SETTINGS,
@@ -293,8 +436,15 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
     }
 
     override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+        updatePanelBounds()
         clickRegions.clear()
         pendingTooltip = null
+        opacitySliderW = 0
+
+        val cfg = SkydreamsConfig.data
+        val isModern = cfg.uiStyle == UiStyle.MODERN
+        val opacity = (cfg.backgroundOpacity.coerceIn(20, 100)) / 100.0
+        val baseRgb = cfg.backgroundColorRgb
 
         // Frame-rate independent smooth scroll update
         val nowNanos = System.nanoTime()
@@ -309,28 +459,51 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
             visualScroll += diff * factor
         }
 
-        // Dim behind window
-        graphics.fill(0, 0, width, height, 0x88000000.toInt())
+        // Optional world dim behind window (Classic always dims; Modern respects user toggle!)
+        if (!isModern || cfg.dimBehindWindow) {
+            graphics.fill(0, 0, width, height, if (isModern) 0x55000000 else 0x88000000.toInt())
+        }
 
-        // Main panel + border
-        graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, 0xF410131C.toInt())
-        graphics.outline(panelX, panelY, panelWidth, panelHeight, 0xFF2B3447.toInt())
+        // Main panel + border (Classic = solid dark, Modern = custom translucent smoked glass!)
+        val panelBg = if (isModern) argb(baseRgb, opacity) else 0xF410131C.toInt()
+        val borderColor = if (isModern) {
+            val borderRgb = if (cfg.accentColorRgb != 0) cfg.accentColorRgb else shiftBrightness(baseRgb, 48)
+            argb(borderRgb, (opacity * 0.72).coerceIn(0.28, 0.75))
+        } else {
+            0xFF2B3447.toInt()
+        }
+        val headerBg = if (isModern) argb(shiftBrightness(baseRgb, 8), (opacity + 0.08).coerceAtMost(0.95)) else 0xFF171C29.toInt()
+        val dividerColor = if (isModern) argb(shiftBrightness(baseRgb, 44), (opacity * 0.60).coerceIn(0.22, 0.65)) else 0xFF2B3447.toInt()
+        val sidebarBg = if (isModern) argb(shiftBrightness(baseRgb, 4), (opacity * 0.85).coerceAtMost(0.90)) else 0xFF141923.toInt()
+
+        graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, panelBg)
+        graphics.outline(panelX, panelY, panelWidth, panelHeight, borderColor)
 
         // Top header bar
-        graphics.fill(panelX + 1, panelY + 1, panelX + panelWidth - 1, panelY + headerHeight, 0xFF171C29.toInt())
-        graphics.fill(panelX + 1, panelY + headerHeight, panelX + panelWidth - 1, panelY + headerHeight + 1, 0xFF2B3447.toInt())
+        graphics.fill(panelX + 1, panelY + 1, panelX + panelWidth - 1, panelY + headerHeight, headerBg)
+        graphics.fill(panelX + 1, panelY + headerHeight, panelX + panelWidth - 1, panelY + headerHeight + 1, dividerColor)
 
-        // Styled gradient "✦ SkyDreams" title matching SkyDreams_Logo.png palette (sky-cyan -> pastel cherry-lavender)
+        // Styled gradient "✦ SkyDreams" title
         val titleY = panelY + (headerHeight - font.lineHeight) / 2
         val titleEndX = drawGradientTitle(graphics, "✦ SkyDreams", panelX + 12, titleY)
 
-        // Optional live Magic Find badge next to title
+        // Live stat badge next to title
+        val showingTracking = activeTab == MainTab.TRACKING ||
+            (activeTab == MainTab.UPGRADES && upgradeStatMode == UpgradeStatMode.TRACKING)
+        val liveTr = MagicFindProfile.live.liveTracking
         val liveMf = MagicFindProfile.live.liveMagicFind
-        if (liveMf != null) {
+        if (showingTracking && liveTr != null) {
+            val trText = "${TrackingCatalog.SYMBOL} ${MagicFindCatalog.formatMf(liveTr)}"
+            val badgeX = titleEndX + 8
+            val badgeW = font.width(trText) + 8
+            graphics.fill(badgeX, titleY - 2, badgeX + badgeW, titleY + font.lineHeight + 2, if (isModern) 0x88281D3A.toInt() else 0xFF281D3A.toInt())
+            graphics.outline(badgeX, titleY - 2, badgeW, font.lineHeight + 4, 0xFF7B50B5.toInt())
+            graphics.text(font, trText, badgeX + 4, titleY, 0xFFD49BFF.toInt(), false)
+        } else if (liveMf != null) {
             val mfText = "✯ ${MagicFindCatalog.formatMf(liveMf)}"
             val badgeX = titleEndX + 8
             val badgeW = font.width(mfText) + 8
-            graphics.fill(badgeX, titleY - 2, badgeX + badgeW, titleY + font.lineHeight + 2, 0xFF1D2C3A.toInt())
+            graphics.fill(badgeX, titleY - 2, badgeX + badgeW, titleY + font.lineHeight + 2, if (isModern) 0x881D2C3A.toInt() else 0xFF1D2C3A.toInt())
             graphics.outline(badgeX, titleY - 2, badgeW, font.lineHeight + 4, 0xFF2E4E68.toInt())
             graphics.text(font, mfText, badgeX + 4, titleY, 0xFF5CE1FF.toInt(), false)
         }
@@ -338,7 +511,6 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         val bodyTop = panelY + headerHeight + 1
         val bodyBottom = panelY + panelHeight - 1
 
-        // Keep searchBox visibility synced with tutorial overlay
         searchBox?.visible = !showTutorialOverlay
 
         if (showTutorialOverlay) {
@@ -354,8 +526,14 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         val refreshX = searchX - refreshW - 6
         val refreshY = panelY + (headerHeight - refreshH) / 2
         val refreshHover = isInside(mouseX, mouseY, refreshX, refreshY, refreshW, refreshH)
-        graphics.fill(refreshX, refreshY, refreshX + refreshW, refreshY + refreshH, if (refreshHover) 0xFF2A3A54.toInt() else 0xFF1E2738.toInt())
-        graphics.outline(refreshX, refreshY, refreshW, refreshH, 0xFF394763.toInt())
+        val refreshBg = when {
+            isModern && refreshHover -> argb(shiftBrightness(baseRgb, 38), 0.85)
+            isModern -> argb(shiftBrightness(baseRgb, 18), 0.65)
+            refreshHover -> 0xFF2A3A54.toInt()
+            else -> 0xFF1E2738.toInt()
+        }
+        graphics.fill(refreshX, refreshY, refreshX + refreshW, refreshY + refreshH, refreshBg)
+        graphics.outline(refreshX, refreshY, refreshW, refreshH, if (isModern) dividerColor else 0xFF394763.toInt())
         graphics.text(font, refreshLabel, refreshX + 6, refreshY + (refreshH - font.lineHeight) / 2, 0xFFD9E2F2.toInt(), false)
         clickRegions += ClickRegion(refreshX, refreshY, refreshW, refreshH, onClick = {
             MagicFindScanner.scanLiveState()
@@ -365,32 +543,41 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         })
 
         // Sidebar panel + divider
-        graphics.fill(panelX + 1, bodyTop, panelX + sidebarWidth, bodyBottom, 0xFF141923.toInt())
-        graphics.fill(panelX + sidebarWidth, bodyTop, panelX + sidebarWidth + 1, bodyBottom, 0xFF2B3447.toInt())
+        graphics.fill(panelX + 1, bodyTop, panelX + sidebarWidth, bodyBottom, sidebarBg)
+        graphics.fill(panelX + sidebarWidth, bodyTop, panelX + sidebarWidth + 1, bodyBottom, dividerColor)
 
-        // Left sidebar tree with themed colors & crisp chevrons
-        var itemY = bodyTop + 8
+        // Left sidebar tree with themed colors & symbols
+        var itemY = bodyTop + 7
         for (item in buildSidebarItems()) {
             val indentPx = item.indentLevel * 10
             val itemX = panelX + 7 + indentPx
             val itemW = sidebarWidth - 14 - indentPx
-            val itemH = if (item.indentLevel == 0) 24 else 20
+            val itemH = if (item.indentLevel == 0) 22 else 19
 
             if (itemY + itemH > bodyBottom - 4) break
 
             val hovered = isInside(mouseX, mouseY, itemX, itemY, itemW, itemH)
-            val bgColor = when {
-                item.active -> 0xFF212D44.toInt()
-                hovered -> 0xFF1B2334.toInt()
-                item.indentLevel == 0 -> 0xFF171D2A.toInt()
-                else -> 0x00000000
+            val bgColor = if (isModern) {
+                when {
+                    item.active -> argb(shiftBrightness(baseRgb, 34), 0.72)
+                    hovered -> argb(shiftBrightness(baseRgb, 22), 0.50)
+                    item.indentLevel == 0 -> argb(shiftBrightness(baseRgb, 10), 0.30)
+                    else -> 0x00000000
+                }
+            } else {
+                when {
+                    item.active -> 0xFF212D44.toInt()
+                    hovered -> 0xFF1B2334.toInt()
+                    item.indentLevel == 0 -> 0xFF171D2A.toInt()
+                    else -> 0x00000000
+                }
             }
             if (bgColor != 0) {
                 graphics.fill(itemX, itemY, itemX + itemW, itemY + itemH, bgColor)
             }
 
             if (item.active) {
-                graphics.fill(itemX, itemY, itemX + 2, itemY + itemH, item.themeColor)
+                graphics.fill(itemX, itemY, itemX + 2, itemY + itemH, resolveAccent(item.themeColor))
             }
 
             val textY = itemY + (itemH - font.lineHeight) / 2
@@ -398,21 +585,26 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
 
             if (item.expandable) {
                 val arrow = if (item.expanded) "v" else ">"
-                graphics.text(font, arrow, textX, textY, 0xFF7B879E.toInt(), false)
+                graphics.text(font, arrow, textX, textY, 0xFF8C98B0.toInt(), false)
                 val labelColor = if (item.active) brighten(item.themeColor) else item.themeColor
-                graphics.text(font, item.label, textX + 9, textY, labelColor, item.active)
+                graphics.text(font, item.label, textX + 9, textY, labelColor, item.active || isModern)
             } else if (item.indentLevel > 0) {
-                // Crisp colored square dot instead of tiny font bullet
                 graphics.fill(textX + 1, itemY + itemH / 2 - 1, textX + 4, itemY + itemH / 2 + 2, item.themeColor)
                 val labelColor = if (item.active) brighten(item.themeColor) else item.themeColor
-                graphics.text(font, item.label, textX + 8, textY, labelColor, item.active)
+                graphics.text(font, item.label, textX + 8, textY, labelColor, item.active || isModern)
             } else {
                 val labelColor = if (item.active) 0xFFFFFFFF.toInt() else item.themeColor
-                graphics.text(font, item.label, textX, textY, labelColor, item.active)
+                graphics.text(font, item.label, textX, textY, labelColor, item.active || isModern)
             }
 
             clickRegions += ClickRegion(itemX, itemY, itemW, itemH, onClick = item.onClick)
-            itemY += itemH + 3
+            itemY += itemH + 2
+        }
+
+        // Subtle watermark bottom-left of sidebar in Modern mode (like SkyHanni's corner tag)
+        if (isModern) {
+            val tag = "SkyDreams"
+            graphics.text(font, tag, panelX + 10, bodyBottom - 12, 0x66C8D4EA, false)
         }
 
         // Right content area
@@ -422,7 +614,8 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         val contentBottom = bodyBottom - 8
 
         when (activeTab) {
-            MainTab.TRACKING -> renderTrackingTab(graphics, contentLeft, contentTop, contentRight, contentBottom)
+            MainTab.ABOUT -> renderAboutTab(graphics, contentLeft, contentTop, contentRight, contentBottom, mouseX, mouseY)
+            MainTab.TRACKING -> renderTrackingTab(graphics, contentLeft, contentTop, contentRight, contentBottom, mouseX, mouseY)
             MainTab.MAGIC_FIND -> renderMagicFindTab(graphics, contentLeft, contentTop, contentRight, contentBottom, mouseX, mouseY)
             MainTab.UPGRADES -> renderUpgradesTab(graphics, contentLeft, contentTop, contentRight, contentBottom, mouseX, mouseY)
             MainTab.SETTINGS -> renderSettingsTab(graphics, contentLeft, contentTop, contentRight, contentBottom, mouseX, mouseY)
@@ -438,7 +631,6 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
     }
 
     private fun drawGradientTitle(graphics: GuiGraphicsExtractor, text: String, startX: Int, y: Int): Int {
-        // Palette sampled from SkyDreams_Logo.png: bright cyan -> sky blue -> pastel lavender -> cherry pink
         val stops = intArrayOf(0x5CE1FF, 0x6EC8FF, 0xA8B8FF, 0xDF9EFF, 0xFFB5E8)
         var x = startX
         val count = max(1, text.length - 1)
@@ -464,11 +656,219 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         return (r shl 16) or (g shl 8) or b
     }
 
+    /**
+     * Smooth SkyHanni-style completion bar gradient:
+     * 0% = deep red/crimson -> 35% = warm amber -> 70% = yellow-green -> 100% = bright neon green!
+     */
+    private fun skyHanniBarColor(ratio: Double): Int {
+        val stops = intArrayOf(0xB82E2E, 0xD48A1E, 0x99CC28, 0x2AE840)
+        return sampleGradient(stops, ratio.coerceIn(0.0, 1.0)) or (0xFF shl 24)
+    }
+
     private fun brighten(argb: Int): Int {
         val r = minOf(255, ((argb shr 16) and 0xFF) + 35)
         val g = minOf(255, ((argb shr 8) and 0xFF) + 35)
         val b = minOf(255, (argb and 0xFF) + 35)
         return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
+    private fun drawScaledText(
+        graphics: GuiGraphicsExtractor,
+        text: String,
+        x: Int,
+        y: Int,
+        scale: Float,
+        color: Int,
+        shadow: Boolean = true,
+    ) {
+        val pose = graphics.pose()
+        pose.pushMatrix()
+        pose.translate(x.toFloat(), y.toFloat())
+        pose.scale(scale, scale)
+        graphics.text(font, text, 0, 0, color, shadow)
+        pose.popMatrix()
+    }
+
+    private fun renderAboutTab(
+        graphics: GuiGraphicsExtractor,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
+        val cfg = SkydreamsConfig.data
+        val isModern = cfg.uiStyle == UiStyle.MODERN
+        val maxW = right - left
+        val cardBg = if (isModern) 0x55141A26 else 0xFF171C28.toInt()
+        val cardBorder = if (isModern) 0x663A4864 else 0xFF242D3F.toInt()
+
+        // Subtitle
+        graphics.text(font, "Information about SkyDreams and updates.", left, top, 0xFFC5D0E6.toInt(), isModern)
+
+        // ─── 1. Version & Update Status Banner ───────────────────────────────────
+        var y = top + 14
+        val heroH = 54
+        graphics.fill(left, y, right, y + heroH, cardBg)
+        graphics.outline(left, y, maxW, heroH, if (UpdateChecker.status == UpdateStatus.UPDATE_AVAILABLE) 0xFF55FF7F.toInt() else cardBorder)
+
+        val currentVer = UpdateChecker.currentVersion
+        val latestVer = UpdateChecker.latestVersion
+        val status = UpdateChecker.status
+
+        // Right-side action button ("Up to date" / "Download Update" / "Check Updates")
+        val actionLabel = when (status) {
+            UpdateStatus.UPDATE_AVAILABLE -> "Download Update"
+            UpdateStatus.UP_TO_DATE -> "Up to date"
+            UpdateStatus.CHECKING -> "Checking..."
+            UpdateStatus.DISABLED -> "Disabled"
+            UpdateStatus.ERROR -> "Retry Check"
+        }
+        val actionW = font.width(actionLabel) + 18
+        val actionH = 20
+        val actionX = right - actionW - 10
+        val actionY = y + 11
+        val actionHover = isInside(mouseX, mouseY, actionX, actionY, actionW, actionH)
+        val actionBorder = when (status) {
+            UpdateStatus.UPDATE_AVAILABLE -> 0xFF55FF7F.toInt()
+            UpdateStatus.ERROR -> 0xFFFFB84D.toInt()
+            else -> if (actionHover) resolveAccent(0xFF5CE1FF.toInt()) else 0xFF8C96AA.toInt()
+        }
+        val actionBg = when {
+            status == UpdateStatus.UPDATE_AVAILABLE && actionHover -> 0xFF25613B.toInt()
+            status == UpdateStatus.UPDATE_AVAILABLE -> 0xFF1B452B.toInt()
+            actionHover -> 0x88283652.toInt()
+            else -> if (isModern) 0x5510141F else 0xFF111622.toInt()
+        }
+        graphics.fill(actionX, actionY, actionX + actionW, actionY + actionH, actionBg)
+        graphics.outline(actionX, actionY, actionW, actionH, actionBorder)
+        graphics.text(
+            font,
+            actionLabel,
+            actionX + (actionW - font.width(actionLabel)) / 2,
+            actionY + (actionH - font.lineHeight) / 2,
+            if (status == UpdateStatus.UPDATE_AVAILABLE) 0xFF8CFFA8.toInt() else 0xFFFFFFFF.toInt(),
+            true,
+        )
+        clickRegions += ClickRegion(actionX, actionY, actionW, actionH) {
+            if (status == UpdateStatus.UPDATE_AVAILABLE) {
+                UpdateChecker.openUrl(UpdateChecker.latestReleaseUrl)
+            } else {
+                UpdateChecker.checkAsync(force = true)
+            }
+        }
+
+        // Left-side big scaled version display
+        val verAreaW = (actionX - left - 18).coerceAtLeast(100)
+        if (status == UpdateStatus.UPDATE_AVAILABLE && latestVer.isNotBlank()) {
+            // Outdated: red old version ➜ bright green new version!
+            val arrow = " ➜ "
+            val fullW = font.width(currentVer) + font.width(arrow) + font.width(latestVer)
+            val scale = if (fullW * 1.45f <= verAreaW) 1.45f else if (fullW * 1.15f <= verAreaW) 1.15f else 1.0f
+            val vx = left + 12
+            val vy = y + 13
+            drawScaledText(graphics, currentVer, vx, vy, scale, 0xFFFF5F5F.toInt(), true)
+            val arrowX = vx + (font.width(currentVer) * scale).roundToInt()
+            drawScaledText(graphics, arrow, arrowX, vy, scale, 0xFFAAB4C8.toInt(), true)
+            val newX = arrowX + (font.width(arrow) * scale).roundToInt()
+            drawScaledText(graphics, latestVer, newX, vy, scale, 0xFF55FF7F.toInt(), true)
+        } else {
+            val scale = if (font.width(currentVer) * 1.65f <= verAreaW) 1.65f else 1.3f
+            val verColor = when (status) {
+                UpdateStatus.UP_TO_DATE -> 0xFF55FF7F.toInt()
+                UpdateStatus.CHECKING -> 0xFF5CE1FF.toInt()
+                UpdateStatus.ERROR -> 0xFFFFB84D.toInt()
+                UpdateStatus.DISABLED -> 0xFFAAB4C8.toInt()
+                UpdateStatus.UPDATE_AVAILABLE -> 0xFFFF5F5F.toInt()
+            }
+            drawScaledText(graphics, currentVer, left + 12, y + 11, scale, verColor, true)
+        }
+
+        // Status detail line under version
+        val detailColor = if (status == UpdateStatus.UPDATE_AVAILABLE) 0xFF8CFFA8.toInt() else 0xFF98A6BE.toInt()
+        graphics.text(font, trimToWidth(UpdateChecker.statusDetail, maxW - 24), left + 12, y + 38, detailColor, false)
+
+        // ─── 2. Update Stream Card (Full / Beta / None) ──────────────────────────
+        y += heroH + 8
+        val streamH = 44
+        graphics.fill(left, y, right, y + streamH, cardBg)
+        graphics.outline(left, y, maxW, streamH, cardBorder)
+
+        val stream = cfg.updateStream
+        graphics.text(font, "Update Stream", left + 10, y + 7, 0xFFFFFFFF.toInt(), isModern)
+
+        val dropW = 92
+        val dropH = 16
+        val dropX = left + 10
+        val dropY = y + 21
+        val dropHover = isInside(mouseX, mouseY, dropX, dropY, dropW, dropH)
+        graphics.fill(dropX, dropY, dropX + dropW, dropY + dropH, if (dropHover) 0x88283752.toInt() else 0xAA10141F.toInt())
+        graphics.outline(dropX, dropY, dropW, dropH, if (dropHover) resolveAccent(0xFF5CE1FF.toInt()) else 0xFF3E4E6E.toInt())
+        val streamColor = when (stream) {
+            UpdateStream.BETA -> 0xFFD49BFF.toInt()
+            UpdateStream.FULL -> 0xFF55FF7F.toInt()
+            UpdateStream.NONE -> 0xFF98A2B8.toInt()
+        }
+        graphics.text(font, stream.label, dropX + 6, dropY + 4, streamColor, false)
+        graphics.text(font, "v", dropX + dropW - 11, dropY + 4, 0xFFAAB4C8.toInt(), false)
+        clickRegions += ClickRegion(dropX, dropY, dropW, dropH) {
+            val all = UpdateStream.entries
+            cfg.updateStream = all[(stream.ordinal + 1) % all.size]
+            SkydreamsConfig.save()
+            UpdateChecker.checkAsync(force = true)
+        }
+
+        val descX = dropX + dropW + 14
+        val descW = (right - descX - 8).coerceAtLeast(60)
+        graphics.text(font, trimToWidth("How frequently you want updates for SkyDreams.", descW), descX, y + 10, 0xFFE2ECFF.toInt(), false)
+        graphics.text(font, trimToWidth(stream.description, descW), descX, y + 23, 0xFF98A6BE.toInt(), false)
+
+        // ─── 3. Quick Action Buttons ─────────────────────────────────────────────
+        y += streamH + 8
+        var bx = left
+        val quickButtons = listOf(
+            Triple("GitHub", 0xFF5CE1FF.toInt()) { UpdateChecker.openUrl(UpdateChecker.REPO_URL) },
+            Triple("Releases", 0xFFB87BFF.toInt()) { UpdateChecker.openUrl(UpdateChecker.RELEASES_URL) },
+            Triple("Check Updates", 0xFF55FF7F.toInt()) { UpdateChecker.checkAsync(force = true) },
+            Triple("Setup Guide", 0xFFFFD155.toInt()) {
+                showTutorialOverlay = true
+                searchBox?.visible = false
+            },
+        )
+        for ((label, col, action) in quickButtons) {
+            val bw = font.width(label) + 14
+            if (bx + bw > right + 2) break
+            val hover = isInside(mouseX, mouseY, bx, y, bw, 20)
+            graphics.fill(bx, y, bx + bw, y + 20, if (hover) 0x88283752.toInt() else cardBg)
+            graphics.outline(bx, y, bw, 20, if (hover) col else cardBorder)
+            graphics.text(font, label, bx + 7, y + 6, if (hover) col else 0xFFE2ECFF.toInt(), false)
+            clickRegions += ClickRegion(bx, y, bw, 20, onClick = action)
+            bx += bw + 6
+        }
+
+        // ─── 4. Used Software & Data Credits ─────────────────────────────────────
+        y += 28
+        if (y + 16 < bottom) {
+            graphics.text(font, "v Used Software & Data", left, y, resolveAccent(0xFF5CE1FF.toInt()), isModern)
+            y += 14
+
+            val credits = listOf(
+                Triple("SkyDreams", "LGPL-3.0", "Open-source SkyBlock helper for Minecraft 26.2"),
+                Triple("Fabric & Kotlin", "Apache-2.0", "Fabric Loader, Fabric API & Fabric Language Kotlin"),
+                Triple("Hypixel & NEU-REPO", "Public API", "Live Bazaar, Lowest BIN & SkyBlock item icons"),
+            )
+            for ((lib, license, desc) in credits) {
+                if (y + 22 > bottom) break
+                graphics.fill(left, y, right, y + 20, cardBg)
+                graphics.outline(left, y, maxW, 20, cardBorder)
+                graphics.text(font, lib, left + 8, y + 6, 0xFFFFFFFF.toInt(), isModern)
+                val licX = left + 114
+                val licText = trimToWidth("$license — $desc", (right - licX - 8).coerceAtLeast(40))
+                graphics.text(font, licText, licX, y + 6, 0xFF98A6BE.toInt(), false)
+                y += 23
+            }
+        }
     }
 
     private fun renderTrackingTab(
@@ -477,9 +877,27 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         top: Int,
         right: Int,
         bottom: Int,
+        mouseX: Int,
+        mouseY: Int,
     ) {
-        graphics.text(font, "Tracking", left, top, 0xFFFFFFFF.toInt(), true)
-        graphics.text(font, "Drop, session, and timer trackers will live here.", left, top + 16, 0xFF98A2B8.toInt(), false)
+        val showGlobal = activeTrackingSection == TrackingSection.ALL || SkydreamsConfig.data.showGlobalInSubTabs
+        val allEntries = TrackingCatalog.entriesFor(activeTrackingSection, includeGlobal = showGlobal)
+        renderChecklistTab(
+            graphics = graphics,
+            allEntries = allEntries,
+            breadcrumb = activeTrackingSection.breadcrumb,
+            accentColor = resolveAccent(activeTrackingSection.accentColor),
+            sectionLabel = activeTrackingSection.label,
+            isAllSection = activeTrackingSection == TrackingSection.ALL,
+            statName = "Tracking",
+            statSymbol = TrackingCatalog.SYMBOL,
+            left = left,
+            top = top,
+            right = right,
+            bottom = bottom,
+            mouseX = mouseX,
+            mouseY = mouseY,
+        )
     }
 
     private fun renderMagicFindTab(
@@ -493,37 +911,86 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
     ) {
         val showGlobal = activeMfSection == MagicFindSection.ALL || SkydreamsConfig.data.showGlobalInSubTabs
         val allEntries = MagicFindCatalog.entriesFor(activeMfSection, includeGlobal = showGlobal)
+        renderChecklistTab(
+            graphics = graphics,
+            allEntries = allEntries,
+            breadcrumb = activeMfSection.breadcrumb,
+            accentColor = resolveAccent(activeMfSection.accentColor),
+            sectionLabel = activeMfSection.label,
+            isAllSection = activeMfSection == MagicFindSection.ALL,
+            statName = "Magic Find",
+            statSymbol = "✯",
+            left = left,
+            top = top,
+            right = right,
+            bottom = bottom,
+            mouseX = mouseX,
+            mouseY = mouseY,
+        )
+    }
 
+    private fun renderChecklistTab(
+        graphics: GuiGraphicsExtractor,
+        allEntries: List<MagicFindEntry>,
+        breadcrumb: String,
+        accentColor: Int,
+        sectionLabel: String,
+        isAllSection: Boolean,
+        statName: String,
+        statSymbol: String,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
+        val cfg = SkydreamsConfig.data
+        val isModern = cfg.uiStyle == UiStyle.MODERN
         val obtainedCount = allEntries.count { it.status == CheckStatus.OBTAINED }
         val upgradeCount = allEntries.count { it.status == CheckStatus.UPGRADEABLE }
         val missingCount = allEntries.count { it.status == CheckStatus.MISSING || it.status == CheckStatus.UNSCANNED }
 
-        // Row 1: Colored Breadcrumb + Colored Summary Counters (✓ green, ▲ yellow, ✕ red)
-        graphics.text(font, activeMfSection.breadcrumb, left, top, activeMfSection.accentColor, true)
+        // Row 1: Colored Breadcrumb + Colored Summary Counters
+        graphics.text(font, breadcrumb, left, top, accentColor, true)
         drawColoredSummaryCounters(graphics, right, top, obtainedCount, upgradeCount, missingCount)
 
-        // Row 2: Total Section Magic Find Progress Bar (like EliteBot)
-        val totalBarY = top + 13
-        val totalBarH = 12
-        val totalCurrentMf = allEntries.sumOf { it.currentMf }
-        val totalMaxMf = allEntries.sumOf { it.maxMf }.coerceAtLeast(1.0)
-        val totalRatio = (totalCurrentMf / totalMaxMf).coerceIn(0.0, 1.0)
-        drawProgressBar(
-            graphics = graphics,
-            x = left,
-            y = totalBarY,
-            w = right - left,
-            h = totalBarH,
-            ratio = totalRatio,
-            fillColor = if (totalRatio >= 0.999) 0xFF288248.toInt() else blendWithDark(activeMfSection.accentColor),
-            text = "${MagicFindCatalog.formatMf(totalCurrentMf)} / ${MagicFindCatalog.formatMf(totalMaxMf)} ✯",
-        )
+        // Row 2: Total Section Stat Progress Bar
+        val totalCurrent = allEntries.sumOf { it.currentMf }
+        val totalMax = allEntries.sumOf { it.maxMf }.coerceAtLeast(1.0)
+        val totalRatio = (totalCurrent / totalMax).coerceIn(0.0, 1.0)
 
-        // Row 3: Color-coded Filter Pills + optional Show/Hide Global toggle on sub-tabs
-        val filterY = totalBarY + totalBarH + 5
+        val filterY: Int
+        if (isModern) {
+            // Sleek SkyHanni-style top summary header + thin gradient bar
+            val statsY = top + 12
+            val totalStr = "${MagicFindCatalog.formatMf(totalCurrent)} / ${MagicFindCatalog.formatMf(totalMax)} $statSymbol"
+            val pctStr = String.format(Locale.US, "%.1f%%", totalRatio * 100.0)
+            graphics.text(font, totalStr, left, statsY, 0xFF66FF7A.toInt(), true)
+            if (cfg.showPercentages) {
+                graphics.text(font, pctStr, right - font.width(pctStr), statsY, 0xFF66FF7A.toInt(), true)
+            }
+            val barY = statsY + 10
+            drawSleekProgressBar(graphics, left, barY, right - left, 5, totalRatio)
+            filterY = barY + 9
+        } else {
+            val totalBarY = top + 13
+            val totalBarH = 12
+            drawProgressBar(
+                graphics = graphics,
+                x = left,
+                y = totalBarY,
+                w = right - left,
+                h = totalBarH,
+                ratio = totalRatio,
+                fillColor = if (totalRatio >= 0.999) 0xFF288248.toInt() else blendWithDark(accentColor),
+                text = "${MagicFindCatalog.formatMf(totalCurrent)} / ${MagicFindCatalog.formatMf(totalMax)} $statSymbol",
+            )
+            filterY = totalBarY + totalBarH + 5
+        }
+
+        // Row 3: Color-coded Filter Pills + optional Show/Hide Global toggle
         var chipX = left
-
-        // Pill 1: All (Grey)
         chipX = drawFilterPill(
             graphics = graphics,
             x = chipX,
@@ -538,7 +1005,6 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
             resetScroll()
         } + 5
 
-        // Pill 2: Missing (Red) / (Grey) Upgrade (Orange)
         chipX = drawFilterPill(
             graphics = graphics,
             x = chipX,
@@ -558,7 +1024,6 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
             resetScroll()
         } + 5
 
-        // Pill 3: Obtained (Green)
         chipX = drawFilterPill(
             graphics = graphics,
             x = chipX,
@@ -573,27 +1038,31 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
             resetScroll()
         } + 5
 
-        // Bonus toggle chip on sub-tabs: show/hide Global MF
-        if (activeMfSection != MagicFindSection.ALL) {
-            val globalOn = SkydreamsConfig.data.showGlobalInSubTabs
-            val label = if (globalOn) "+ Global: ON" else "Only ${activeMfSection.label}"
+        if (!isAllSection) {
+            val globalOn = cfg.showGlobalInSubTabs
+            val label = if (globalOn) "+ Global: ON" else "Only $sectionLabel"
             val chipW = font.width(label) + 10
             val chipH = 15
             val gx = (right - chipW).coerceAtLeast(chipX)
             if (gx + chipW <= right + 2) {
                 val hovered = isInside(mouseX, mouseY, gx, filterY, chipW, chipH)
-                graphics.fill(gx, filterY, gx + chipW, filterY + chipH, if (hovered) 0xFF253249.toInt() else 0xFF1A202E.toInt())
-                graphics.outline(gx, filterY, chipW, chipH, if (globalOn) 0xFF495A7A.toInt() else activeMfSection.accentColor)
+                val bg = if (isModern) {
+                    if (hovered) 0x8828344B.toInt() else 0x55161B28.toInt()
+                } else {
+                    if (hovered) 0xFF253249.toInt() else 0xFF1A202E.toInt()
+                }
+                graphics.fill(gx, filterY, gx + chipW, filterY + chipH, bg)
+                graphics.outline(gx, filterY, chipW, chipH, if (globalOn) 0xFF495A7A.toInt() else accentColor)
                 graphics.text(
                     font,
                     label,
                     gx + 5,
                     filterY + (chipH - font.lineHeight) / 2,
-                    if (globalOn) 0xFFAAB4C8.toInt() else activeMfSection.accentColor,
+                    if (globalOn) 0xFFAAB4C8.toInt() else accentColor,
                     false,
                 )
                 clickRegions += ClickRegion(gx, filterY, chipW, chipH) {
-                    SkydreamsConfig.data.showGlobalInSubTabs = !SkydreamsConfig.data.showGlobalInSubTabs
+                    cfg.showGlobalInSubTabs = !cfg.showGlobalInSubTabs
                     SkydreamsConfig.save()
                     resetScroll()
                 }
@@ -615,7 +1084,7 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
             matchesStatus && matchesSearch
         }
 
-        val listTop = filterY + 20
+        val listTop = filterY + 19
         val listBottom = bottom
         val listHeight = (listBottom - listTop).coerceAtLeast(24)
         val scrollbarReserve = 9
@@ -626,12 +1095,12 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
             maxScroll = 0
             targetScroll = 0.0
             visualScroll = 0.0
-            graphics.text(font, "No matching Magic Find entries.", left, listTop + 8, 0xFF8C96AA.toInt(), false)
+            graphics.text(font, "No matching $statName entries.", left, listTop + 8, 0xFF8C96AA.toInt(), false)
             return
         }
 
-        // Build clean sections: on sub-tabs put Activity-Specific FIRST and General Magic Find BELOW (like EliteBot!)
-        val sections: List<Pair<String, List<MagicFindEntry>>> = if (activeMfSection == MagicFindSection.ALL) {
+        // Build clean sections
+        val sections: List<Pair<String, List<MagicFindEntry>>> = if (isAllSection) {
             MagicFindCategory.entries.mapNotNull { cat ->
                 val list = filtered.filter { it.category == cat }
                 if (list.isEmpty()) null else cat.label.uppercase() to list
@@ -641,30 +1110,23 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
             val general = filtered.filter { it.isGlobal }
             buildList {
                 if (specific.isNotEmpty()) {
-                    add("${activeMfSection.label.uppercase()} MAGIC FIND" to specific)
+                    add("${sectionLabel.uppercase()} ${statName.uppercase()}" to specific)
                 }
                 if (general.isNotEmpty()) {
-                    add("GENERAL MAGIC FIND" to general)
+                    add("GENERAL ${statName.uppercase()}" to general)
                 }
             }
         }
 
-        val isModern = SkydreamsConfig.data.uiStyle == UiStyle.MODERN
         val sectionHeaderH = 14
-        val cols = 2
-        val totalHeight = if (isModern) {
-            val cardH = 38
-            val gapY = 5
-            sections.sumOf { (_, list) ->
-                val rows = (list.size + cols - 1) / cols
-                sectionHeaderH + rows * (cardH + gapY) + 5
-            }
-        } else {
-            val cardH = 32
-            val gapY = 4
-            sections.sumOf { (_, list) ->
-                sectionHeaderH + list.size * (cardH + gapY) + 5
-            }
+        val cols = if (isModern) cfg.modernColumns.coerceIn(2, 3) else 2
+        val cardH = if (isModern) 32 else 38
+        val gapY = if (isModern) 6 else 5
+        val gapX = if (isModern) 8 else 6
+
+        val totalHeight = sections.sumOf { (_, list) ->
+            val rows = (list.size + cols - 1) / cols
+            sectionHeaderH + rows * (cardH + gapY) + 6
         }
 
         maxScroll = max(0, totalHeight - listHeight)
@@ -676,55 +1138,34 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         // Render clipped scrollable content
         graphics.enableScissor(left, listTop, contentAreaRight + 1, listBottom)
         var cursorY = listTop - scrollPx
+        val cardW = (contentAreaWidth - gapX * (cols - 1)) / cols
 
-        if (isModern) {
-            val gapX = 6
-            val gapY = 5
-            val cardW = (contentAreaWidth - gapX * (cols - 1)) / cols
-            val cardH = 38
+        for ((heading, list) in sections) {
+            if (cursorY + sectionHeaderH >= listTop && cursorY <= listBottom) {
+                val headingColor = if (heading.startsWith("GENERAL")) 0xFFB8C4DC.toInt() else accentColor
+                graphics.text(font, heading, left, cursorY + 2, headingColor, isModern)
+            }
+            cursorY += sectionHeaderH
 
-            for ((heading, list) in sections) {
-                if (cursorY + sectionHeaderH >= listTop && cursorY <= listBottom) {
-                    val headingColor = if (heading.startsWith("GENERAL")) 0xFFAAB4C8.toInt() else activeMfSection.accentColor
-                    graphics.text(font, heading, left, cursorY + 2, headingColor, false)
-                }
-                cursorY += sectionHeaderH
-
-                var rowIndex = 0
-                while (rowIndex < list.size) {
-                    val rowY = cursorY
-                    if (rowY + cardH >= listTop && rowY <= listBottom) {
-                        for (col in 0 until cols) {
-                            val idx = rowIndex + col
-                            if (idx >= list.size) break
-                            val cardX = left + col * (cardW + gapX)
-                            renderModernCard(graphics, list[idx], cardX, rowY, cardW, cardH, listTop, listBottom, mouseX, mouseY)
+            var rowIndex = 0
+            while (rowIndex < list.size) {
+                val rowY = cursorY
+                if (rowY + cardH >= listTop && rowY <= listBottom) {
+                    for (col in 0 until cols) {
+                        val idx = rowIndex + col
+                        if (idx >= list.size) break
+                        val cardX = left + col * (cardW + gapX)
+                        if (isModern) {
+                            renderSkyHanniCell(graphics, list[idx], cardX, rowY, cardW, cardH, listTop, listBottom, mouseX, mouseY)
+                        } else {
+                            renderClassicBoxedCard(graphics, list[idx], cardX, rowY, cardW, cardH, listTop, listBottom, mouseX, mouseY)
                         }
                     }
-                    cursorY += cardH + gapY
-                    rowIndex += cols
                 }
-                cursorY += 5
+                cursorY += cardH + gapY
+                rowIndex += cols
             }
-        } else {
-            val cardH = 32
-            val gapY = 4
-            for ((heading, list) in sections) {
-                if (cursorY + sectionHeaderH >= listTop && cursorY <= listBottom) {
-                    val headingColor = if (heading.startsWith("GENERAL")) 0xFFAAB4C8.toInt() else activeMfSection.accentColor
-                    graphics.text(font, heading, left, cursorY + 2, headingColor, false)
-                }
-                cursorY += sectionHeaderH
-
-                for (entry in list) {
-                    val cardY = cursorY
-                    if (cardY + cardH >= listTop && cardY <= listBottom) {
-                        renderClassicCard(graphics, entry, left, cardY, contentAreaWidth, cardH, listTop, listBottom, mouseX, mouseY)
-                    }
-                    cursorY += cardH + gapY
-                }
-                cursorY += 5
-            }
+            cursorY += 6
         }
 
         graphics.disableScissor()
@@ -738,16 +1179,191 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
             val thumbY = listTop + ((listHeight - scrollThumbHeight) * (visualScroll / maxScroll)).roundToInt()
             val trackHover = isInside(mouseX, mouseY, scrollTrackX - 2, listTop, 8, listHeight)
 
-            graphics.fill(scrollTrackX, listTop, scrollTrackX + 4, listBottom, 0xFF1A202E.toInt())
+            graphics.fill(scrollTrackX, listTop, scrollTrackX + 4, listBottom, if (isModern) 0x44000000 else 0xFF1A202E.toInt())
             val thumbColor = when {
-                draggingScrollbar -> 0xFF5CE1FF.toInt()
-                trackHover -> 0xFF5D7298.toInt()
-                else -> 0xFF3E4E6E.toInt()
+                draggingScrollbar -> accentColor
+                trackHover -> 0xCC7B92BA.toInt()
+                else -> if (isModern) 0x885C6E90.toInt() else 0xFF3E4E6E.toInt()
             }
             graphics.fill(scrollTrackX, thumbY, scrollTrackX + 4, thumbY + scrollThumbHeight, thumbColor)
         } else {
             scrollTrackHeight = 0
         }
+    }
+
+    /**
+     * New Modern Style — SkyHanni `/ff`-inspired borderless translucent HUD cell:
+     * Optional SkyBlock item icon + shadowed title on row 1,
+     * `current / max <sym>` on left + `XX.X%` on right on row 2,
+     * sleek 5px color-graded progress bar on row 3 (crimson -> amber -> neon green).
+     */
+    private fun renderSkyHanniCell(
+        graphics: GuiGraphicsExtractor,
+        entry: MagicFindEntry,
+        x: Int,
+        y: Int,
+        w: Int,
+        h: Int,
+        clipTop: Int,
+        clipBottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
+        val cfg = SkydreamsConfig.data
+        val visibleTop = max(y, clipTop)
+        val visibleBottom = minOf(y + h, clipBottom)
+        val hovered = mouseX in x until (x + w) && mouseY in visibleTop until visibleBottom
+
+        if (hovered) {
+            graphics.fill(x - 2, y - 1, x + w + 2, y + h + 1, 0x44FFFFFF)
+        }
+
+        val ratio = if (entry.maxMf > 0.0) (entry.currentMf / entry.maxMf).coerceIn(0.0, 1.0) else 0.0
+        val showIcon = cfg.showCardIcons
+
+        // Row 1: Optional crisp item icon + title
+        val titleX = if (showIcon) x + 18 else x
+        if (showIcon) {
+            graphics.fakeItem(entry.icon, x, y + 1)
+        }
+        val titleColor = when (entry.status) {
+            CheckStatus.OBTAINED -> 0xFF5BFF6E.toInt()
+            CheckStatus.UPGRADEABLE -> 0xFFFFD866.toInt()
+            CheckStatus.MISSING -> 0xFF55DD66.toInt()
+            CheckStatus.UNSCANNED -> 0xFFAAB4C8.toInt()
+        }
+        val maxTitleW = (w - (titleX - x)).coerceAtLeast(24)
+        graphics.text(font, trimToWidth(entry.name, maxTitleW), titleX, y + 1, titleColor, true)
+
+        // Row 2: Value text left + Percentage right
+        val valueY = y + 12
+        val pctText = if (cfg.showPercentages) String.format(Locale.US, "%.1f%%", ratio * 100.0) else ""
+        val pctW = if (pctText.isNotEmpty()) font.width(pctText) + 4 else 0
+        val valColor = when (entry.status) {
+            CheckStatus.OBTAINED -> 0xFF66FF7A.toInt()
+            CheckStatus.UPGRADEABLE -> 0xFFE8E28A.toInt()
+            else -> 0xFF66D877.toInt()
+        }
+        val valueStr = trimToWidth(entry.bonusText, (w - (titleX - x) - pctW).coerceAtLeast(20))
+        graphics.text(font, valueStr, titleX, valueY, valColor, true)
+
+        if (pctText.isNotEmpty()) {
+            val pctColor = when {
+                ratio >= 0.999 -> 0xFF5BFF6E.toInt()
+                ratio > 0.0 -> 0xFF8CFF78.toInt()
+                else -> 0xFF82B888.toInt()
+            }
+            graphics.text(font, pctText, x + w - font.width(pctText), valueY, pctColor, true)
+        }
+
+        // Row 3: Sleek 5px SkyHanni-style color-gradient progress bar
+        drawSleekProgressBar(graphics, x, y + 24, w, 5, ratio)
+
+        // Hover tooltip
+        if (hovered && visibleBottom > visibleTop) {
+            buildEntryTooltip(entry)
+        }
+
+        if ((entry.onClick != null || entry.onRightClick != null) && visibleBottom > visibleTop) {
+            clickRegions += ClickRegion(x, visibleTop, w, visibleBottom - visibleTop, onRightClick = entry.onRightClick, onClick = entry.onClick)
+        }
+    }
+
+    private fun drawSleekProgressBar(
+        graphics: GuiGraphicsExtractor,
+        x: Int,
+        y: Int,
+        w: Int,
+        h: Int,
+        ratio: Double,
+    ) {
+        val clamped = ratio.coerceIn(0.0, 1.0)
+        // Dark translucent track with subtle crimson empty tint (matches SkyHanni /ff 0.0% bars!)
+        val trackBg = if (clamped <= 0.001) 0x99421316.toInt() else 0x88141820.toInt()
+        graphics.fill(x, y, x + w, y + h, trackBg)
+        val fillW = (w * clamped).roundToInt()
+        if (fillW > 0) {
+            graphics.fill(x, y, x + fillW, y + h, skyHanniBarColor(clamped))
+        }
+        graphics.outline(x, y, w, h, 0xAA0A0D12.toInt())
+    }
+
+    /**
+     * Classic Style — preserves our crisp 0.3.0-beta.1 boxed dark card grid!
+     */
+    private fun renderClassicBoxedCard(
+        graphics: GuiGraphicsExtractor,
+        entry: MagicFindEntry,
+        x: Int,
+        y: Int,
+        w: Int,
+        h: Int,
+        clipTop: Int,
+        clipBottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
+        val visibleTop = max(y, clipTop)
+        val visibleBottom = minOf(y + h, clipBottom)
+        val hovered = mouseX in x until (x + w) && mouseY in visibleTop until visibleBottom
+
+        val bg = if (hovered) 0xFF1D2434.toInt() else 0xFF151A25.toInt()
+        val border = if (hovered) 0xFF425273.toInt() else 0xFF242D3F.toInt()
+        graphics.fill(x, y, x + w, y + h, bg)
+        graphics.outline(x, y, w, h, border)
+
+        graphics.fakeItem(entry.icon, x + 4, y + 3)
+
+        val titleX = x + 23
+        val infoW = font.width("ⓘ")
+        val maxTitleW = (w - 23 - infoW - 8).coerceAtLeast(24)
+        val titleText = trimToWidth(entry.name, maxTitleW)
+        val titleColor = when (entry.status) {
+            CheckStatus.OBTAINED -> 0xFFEAF7EE.toInt()
+            CheckStatus.UPGRADEABLE -> 0xFFFFE7B8.toInt()
+            else -> 0xFFD4DCEB.toInt()
+        }
+        graphics.text(font, titleText, titleX, y + 7, titleColor, false)
+        graphics.text(font, "ⓘ", x + w - infoW - 5, y + 7, if (hovered) 0xFF5CE1FF.toInt() else 0xFF556B94.toInt(), false)
+
+        val barX = x + 5
+        val barY = y + 22
+        val barW = w - 10
+        val barH = 11
+        val ratio = if (entry.maxMf > 0.0) (entry.currentMf / entry.maxMf).coerceIn(0.0, 1.0) else 0.0
+        val fillColor = when (entry.status) {
+            CheckStatus.OBTAINED -> 0xFF288248.toInt()
+            CheckStatus.UPGRADEABLE -> 0xFF9E6A1A.toInt()
+            CheckStatus.MISSING -> 0xFF6B2428.toInt()
+            CheckStatus.UNSCANNED -> 0xFF2A3242.toInt()
+        }
+        drawProgressBar(graphics, barX, barY, barW, barH, ratio, fillColor, entry.bonusText)
+
+        if (hovered && visibleBottom > visibleTop) {
+            buildEntryTooltip(entry)
+        }
+
+        if ((entry.onClick != null || entry.onRightClick != null) && visibleBottom > visibleTop) {
+            clickRegions += ClickRegion(x, visibleTop, w, visibleBottom - visibleTop, onRightClick = entry.onRightClick, onClick = entry.onClick)
+        }
+    }
+
+    private fun buildEntryTooltip(entry: MagicFindEntry) {
+        val statusFmt = when (entry.status) {
+            CheckStatus.OBTAINED -> ChatFormatting.GREEN
+            CheckStatus.UPGRADEABLE -> ChatFormatting.GOLD
+            CheckStatus.MISSING -> ChatFormatting.RED
+            CheckStatus.UNSCANNED -> ChatFormatting.GRAY
+        }
+        val lines = mutableListOf<Component>(
+            Component.literal(entry.name).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+            Component.literal("${entry.status.symbol} ${entry.status.label}  (${entry.bonusText})").withStyle(statusFmt),
+            Component.literal(entry.detail).withStyle(ChatFormatting.GRAY),
+        )
+        entry.clickableHint?.let { hint ->
+            lines += Component.literal(hint).withStyle(ChatFormatting.YELLOW)
+        }
+        pendingTooltip = lines
     }
 
     private fun drawColoredSummaryCounters(
@@ -769,7 +1385,7 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         var x = right - totalW
         for ((text, color) in parts) {
             if (text.isNotBlank()) {
-                graphics.text(font, text, x, y, color, false)
+                graphics.text(font, text, x, y, color, true)
             }
             x += font.width(text)
         }
@@ -786,141 +1402,36 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         mouseY: Int,
         onClick: () -> Unit,
     ): Int {
+        val isModern = SkydreamsConfig.data.uiStyle == UiStyle.MODERN
         val textW = segments.sumOf { font.width(it.first) }
         val chipW = textW + 10
         val chipH = 15
         val hovered = isInside(mouseX, mouseY, x, y, chipW, chipH)
-        val bg = when {
-            selected -> 0xFF23304A.toInt()
-            hovered -> 0xFF1E273A.toInt()
-            else -> 0xFF161B27.toInt()
+        val bg = if (isModern) {
+            when {
+                selected -> 0x9923324E.toInt()
+                hovered -> 0x771E273A.toInt()
+                else -> 0x44121622.toInt()
+            }
+        } else {
+            when {
+                selected -> 0xFF23304A.toInt()
+                hovered -> 0xFF1E273A.toInt()
+                else -> 0xFF161B27.toInt()
+            }
         }
         graphics.fill(x, y, x + chipW, y + chipH, bg)
-        graphics.outline(x, y, chipW, chipH, if (selected) borderColor else 0xFF2B3447.toInt())
+        graphics.outline(x, y, chipW, chipH, if (selected) borderColor else if (isModern) 0x66405070 else 0xFF2B3447.toInt())
 
         var tx = x + 5
         val ty = y + (chipH - font.lineHeight) / 2
         for ((segText, segColor) in segments) {
-            graphics.text(font, segText, tx, ty, segColor, false)
+            graphics.text(font, segText, tx, ty, segColor, isModern)
             tx += font.width(segText)
         }
 
         clickRegions += ClickRegion(x, y, chipW, chipH, onClick = onClick)
         return x + chipW
-    }
-
-    private fun renderModernCard(
-        graphics: GuiGraphicsExtractor,
-        entry: MagicFindEntry,
-        x: Int,
-        y: Int,
-        w: Int,
-        h: Int,
-        clipTop: Int,
-        clipBottom: Int,
-        mouseX: Int,
-        mouseY: Int,
-    ) {
-        val visibleTop = max(y, clipTop)
-        val visibleBottom = minOf(y + h, clipBottom)
-        val hovered = mouseX in x until (x + w) && mouseY in visibleTop until visibleBottom
-
-        val bg = if (hovered) 0xFF1D2434.toInt() else 0xFF151A25.toInt()
-        val border = if (hovered) 0xFF425273.toInt() else 0xFF242D3F.toInt()
-        graphics.fill(x, y, x + w, y + h, bg)
-        graphics.outline(x, y, w, h, border)
-
-        // Item icon on top left (16x16 Minecraft item)
-        graphics.fakeItem(entry.icon, x + 4, y + 3)
-
-        // Title + info indicator on top row
-        val titleX = x + 23
-        val infoW = font.width("ⓘ")
-        val maxTitleW = (w - 23 - infoW - 8).coerceAtLeast(24)
-        val titleText = trimToWidth(entry.name, maxTitleW)
-        val titleColor = when (entry.status) {
-            CheckStatus.OBTAINED -> 0xFFEAF7EE.toInt()
-            CheckStatus.UPGRADEABLE -> 0xFFFFE7B8.toInt()
-            else -> 0xFFD4DCEB.toInt()
-        }
-        graphics.text(font, titleText, titleX, y + 7, titleColor, false)
-        graphics.text(font, "ⓘ", x + w - infoW - 5, y + 7, if (hovered) 0xFF5CE1FF.toInt() else 0xFF556B94.toInt(), false)
-
-        // Sleek horizontal progress bar below title
-        val barX = x + 5
-        val barY = y + 22
-        val barW = w - 10
-        val barH = 11
-        val ratio = if (entry.maxMf > 0.0) (entry.currentMf / entry.maxMf).coerceIn(0.0, 1.0) else 0.0
-        val fillColor = when (entry.status) {
-            CheckStatus.OBTAINED -> 0xFF288248.toInt()
-            CheckStatus.UPGRADEABLE -> 0xFF9E6A1A.toInt()
-            CheckStatus.MISSING -> 0xFF6B2428.toInt()
-            CheckStatus.UNSCANNED -> 0xFF2A3242.toInt()
-        }
-        drawProgressBar(graphics, barX, barY, barW, barH, ratio, fillColor, entry.bonusText)
-
-        // Hover tooltip with full details + click hint
-        if (hovered && visibleBottom > visibleTop) {
-            val statusFmt = when (entry.status) {
-                CheckStatus.OBTAINED -> ChatFormatting.GREEN
-                CheckStatus.UPGRADEABLE -> ChatFormatting.GOLD
-                CheckStatus.MISSING -> ChatFormatting.RED
-                CheckStatus.UNSCANNED -> ChatFormatting.GRAY
-            }
-            val lines = mutableListOf<Component>(
-                Component.literal(entry.name).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
-                Component.literal("${entry.status.symbol} ${entry.status.label}  (${entry.bonusText})").withStyle(statusFmt),
-                Component.literal(entry.detail).withStyle(ChatFormatting.GRAY),
-            )
-            entry.clickableHint?.let { hint ->
-                lines += Component.literal(hint).withStyle(ChatFormatting.YELLOW)
-            }
-            pendingTooltip = lines
-        }
-
-        if ((entry.onClick != null || entry.onRightClick != null) && visibleBottom > visibleTop) {
-            clickRegions += ClickRegion(x, visibleTop, w, visibleBottom - visibleTop, onRightClick = entry.onRightClick, onClick = entry.onClick)
-        }
-    }
-
-    private fun renderClassicCard(
-        graphics: GuiGraphicsExtractor,
-        entry: MagicFindEntry,
-        x: Int,
-        y: Int,
-        w: Int,
-        h: Int,
-        clipTop: Int,
-        clipBottom: Int,
-        mouseX: Int,
-        mouseY: Int,
-    ) {
-        val visibleTop = max(y, clipTop)
-        val visibleBottom = minOf(y + h, clipBottom)
-        val hovered = mouseX in x until (x + w) && mouseY in visibleTop until visibleBottom
-        val clickable = entry.onClick != null
-
-        val bg = when {
-            hovered && clickable -> 0xFF222C40.toInt()
-            hovered -> 0xFF1D2536.toInt()
-            else -> 0xFF171C28.toInt()
-        }
-        graphics.fill(x, y, x + w, y + h, bg)
-        graphics.fill(x, y, x + 3, y + h, entry.status.color)
-
-        graphics.text(font, entry.status.symbol, x + 8, y + 5, entry.status.color, true)
-        graphics.text(font, entry.name, x + 20, y + 5, 0xFFFFFFFF.toInt(), false)
-
-        val bonusW = font.width(entry.bonusText)
-        graphics.text(font, entry.bonusText, x + w - bonusW - 6, y + 5, entry.status.color, false)
-
-        val detailText = trimToWidth(entry.detail, w - 26)
-        graphics.text(font, detailText, x + 20, y + 18, 0xFF98A2B8.toInt(), false)
-
-        if ((entry.onClick != null || entry.onRightClick != null) && visibleBottom > visibleTop) {
-            clickRegions += ClickRegion(x, visibleTop, w, visibleBottom - visibleTop, onRightClick = entry.onRightClick, onClick = entry.onClick)
-        }
     }
 
     private fun drawProgressBar(
@@ -960,8 +1471,18 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         mouseX: Int,
         mouseY: Int,
     ) {
-        val ironman = SkydreamsConfig.data.ironmanMode
-        val allEntries = MagicFindCatalog.entriesFor(MagicFindSection.ALL, includeGlobal = true)
+        val cfg = SkydreamsConfig.data
+        val isModern = cfg.uiStyle == UiStyle.MODERN
+        val ironman = cfg.ironmanMode
+        val isTracking = upgradeStatMode == UpgradeStatMode.TRACKING
+        val statName = if (isTracking) "Tracking" else "Magic Find"
+        val statSymbol = if (isTracking) TrackingCatalog.SYMBOL else "✯"
+
+        val allEntries = if (isTracking) {
+            TrackingCatalog.entriesFor(TrackingSection.ALL, includeGlobal = true)
+        } else {
+            MagicFindCatalog.entriesFor(MagicFindSection.ALL, includeGlobal = true)
+        }
         val rawUpgrades = MagicFindPriceService.buildUpgrades(allEntries)
 
         val query = searchQuery.trim()
@@ -975,18 +1496,46 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
             }
         }
 
-        // Row 1: Title + Mode badge
-        graphics.text(font, "Magic Find Upgrades", left, top, 0xFFFFD155.toInt(), true)
+        // Row 1: Stat Switcher (✯ Magic Find |  Tracking) + Mode badge
+        var sx = left
+        sx = drawFilterPill(
+            graphics = graphics,
+            x = sx,
+            y = top - 2,
+            selected = !isTracking,
+            borderColor = 0xFF55AAFF.toInt(),
+            segments = listOf("✯ Magic Find" to 0xFF5CE1FF.toInt()),
+            mouseX = mouseX,
+            mouseY = mouseY,
+        ) {
+            upgradeStatMode = UpgradeStatMode.MAGIC_FIND
+            resetScroll()
+        } + 5
+
+        drawFilterPill(
+            graphics = graphics,
+            x = sx,
+            y = top - 2,
+            selected = isTracking,
+            borderColor = 0xFFB87BFF.toInt(),
+            segments = listOf("${TrackingCatalog.SYMBOL} Tracking" to 0xFFD49BFF.toInt()),
+            mouseX = mouseX,
+            mouseY = mouseY,
+        ) {
+            upgradeStatMode = UpgradeStatMode.TRACKING
+            resetScroll()
+        }
+
         val modeLabel = if (ironman) "Ironman Mode" else "Normal (BZ / AH)"
         val modeColor = if (ironman) 0xFF55FF7F.toInt() else 0xFF5CE1FF.toInt()
         val modeW = font.width(modeLabel) + 10
         val modeX = right - modeW
-        graphics.fill(modeX, top - 2, right, top + 11, 0xFF1A2233.toInt())
-        graphics.outline(modeX, top - 2, modeW, 13, modeColor)
-        graphics.text(font, modeLabel, modeX + 5, top, modeColor, false)
+        graphics.fill(modeX, top - 2, right, top + 13, if (isModern) 0x661A2233 else 0xFF1A2233.toInt())
+        graphics.outline(modeX, top - 2, modeW, 15, modeColor)
+        graphics.text(font, modeLabel, modeX + 5, top + 1, modeColor, false)
 
-        // Row 2: Controls (Normal: Sort toggles + Refresh Prices | Ironman: subtitle)
-        val controlsY = top + 15
+        // Row 2: Controls
+        val controlsY = top + 17
         if (!ironman) {
             var cx = left
             cx = drawFilterPill(
@@ -995,7 +1544,7 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
                 y = controlsY,
                 selected = upgradeSortMode == UpgradeSortMode.COINS_PER_MF,
                 borderColor = 0xFFFFD155.toInt(),
-                segments = listOf("Best Coins / ✯" to 0xFFFFD155.toInt()),
+                segments = listOf("Best Coins / $statSymbol" to 0xFFFFD155.toInt()),
                 mouseX = mouseX,
                 mouseY = mouseY,
             ) {
@@ -1022,7 +1571,12 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
             val priceBtnX = (right - priceBtnW).coerceAtLeast(cx)
             if (priceBtnX + priceBtnW <= right + 2) {
                 val hovered = isInside(mouseX, mouseY, priceBtnX, controlsY, priceBtnW, 15)
-                graphics.fill(priceBtnX, controlsY, priceBtnX + priceBtnW, controlsY + 15, if (hovered) 0xFF283752.toInt() else 0xFF1A2130.toInt())
+                val btnBg = if (isModern) {
+                    if (hovered) 0x88283752.toInt() else 0x551A2130.toInt()
+                } else {
+                    if (hovered) 0xFF283752.toInt() else 0xFF1A2130.toInt()
+                }
+                graphics.fill(priceBtnX, controlsY, priceBtnX + priceBtnW, controlsY + 15, btnBg)
                 graphics.outline(priceBtnX, controlsY, priceBtnW, 15, 0xFF495A7A.toInt())
                 graphics.text(font, priceBtnLabel, priceBtnX + 5, controlsY + 3, 0xFFC5CDDC.toInt(), false)
                 clickRegions += ClickRegion(priceBtnX, controlsY, priceBtnW, 15, onClick = {
@@ -1032,7 +1586,7 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         } else {
             graphics.text(
                 font,
-                trimToWidth("Sorted by highest +✯ gain — shows where to grind, craft, or buy from NPCs.", right - left),
+                trimToWidth("Sorted by highest +$statSymbol gain — shows where to grind, craft, or buy from NPCs.", right - left),
                 left,
                 controlsY + 3,
                 0xFF98A2B8.toInt(),
@@ -1042,10 +1596,9 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
 
         var listTop = controlsY + 20
 
-        // Status banner if Normal mode prices are still loading or failed
         if (!ironman && (MagicFindPriceService.isLoading || !MagicFindPriceService.hasPrices)) {
             val bannerH = 16
-            graphics.fill(left, listTop, right, listTop + bannerH, 0xFF1D2434.toInt())
+            graphics.fill(left, listTop, right, listTop + bannerH, if (isModern) 0x771D2434 else 0xFF1D2434.toInt())
             graphics.outline(left, listTop, right - left, bannerH, 0xFF3A4B6C.toInt())
             val msg = MagicFindPriceService.statusMessage
             graphics.text(font, trimToWidth(msg, right - left - 12), left + 6, listTop + 4, 0xFFFFD155.toInt(), false)
@@ -1062,14 +1615,14 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
             maxScroll = 0
             targetScroll = 0.0
             visualScroll = 0.0
-            val emptyMsg = if (query.isEmpty()) "All Magic Find sources maxed! GG!" else "No matching upgrades."
+            val emptyMsg = if (query.isEmpty()) "All $statName sources maxed! GG!" else "No matching upgrades."
             graphics.text(font, emptyMsg, left, listTop + 8, 0xFF55FF7F.toInt(), false)
             return
         }
 
         val sections: List<Pair<String, List<MagicFindUpgrade>>> = if (ironman) {
             val sorted = upgrades.sortedWith(compareByDescending<MagicFindUpgrade> { it.mfGain }.thenBy { it.entry.name })
-            listOf("IRONMAN UPGRADE ROADMAP (${sorted.size})" to sorted)
+            listOf("IRONMAN ${statName.uppercase()} ROADMAP (${sorted.size})" to sorted)
         } else {
             val buyable = upgrades.filter { it.totalCostCoins != null }.let { list ->
                 when (upgradeSortMode) {
@@ -1082,7 +1635,7 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
             buildList {
                 if (buyable.isNotEmpty()) {
                     val sortTitle = if (upgradeSortMode == UpgradeSortMode.COINS_PER_MF) {
-                        "BUYABLE UPGRADES — BEST COINS / ✯ (${buyable.size})"
+                        "BUYABLE UPGRADES — BEST COINS / $statSymbol (${buyable.size})"
                     } else {
                         "BUYABLE UPGRADES — CHEAPEST FIRST (${buyable.size})"
                     }
@@ -1112,15 +1665,15 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
 
         for ((heading, list) in sections) {
             if (cursorY + sectionHeaderH >= listTop && cursorY <= listBottom) {
-                val headingColor = if (heading.startsWith("GRIND")) 0xFFAAB4C8.toInt() else 0xFFFFD155.toInt()
-                graphics.text(font, heading, left, cursorY + 2, headingColor, false)
+                val headingColor = if (heading.startsWith("GRIND")) 0xFFAAB4C8.toInt() else resolveAccent(0xFFFFD155.toInt())
+                graphics.text(font, heading, left, cursorY + 2, headingColor, isModern)
             }
             cursorY += sectionHeaderH
 
             for (upgrade in list) {
                 val cardY = cursorY
                 if (cardY + cardH >= listTop && cardY <= listBottom) {
-                    renderUpgradeRow(graphics, upgrade, ironman, left, cardY, contentAreaWidth, cardH, listTop, listBottom, mouseX, mouseY)
+                    renderUpgradeRow(graphics, upgrade, ironman, isModern, statSymbol, left, cardY, contentAreaWidth, cardH, listTop, listBottom, mouseX, mouseY)
                 }
                 cursorY += cardH + gapY
             }
@@ -1129,7 +1682,6 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
 
         graphics.disableScissor()
 
-        // Draggable scrollbar
         if (maxScroll > 0) {
             scrollTrackX = right - 5
             scrollTrackTop = listTop
@@ -1138,9 +1690,9 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
             val thumbY = listTop + ((listHeight - scrollThumbHeight) * (visualScroll / maxScroll)).roundToInt()
             val trackHover = isInside(mouseX, mouseY, scrollTrackX - 2, listTop, 8, listHeight)
 
-            graphics.fill(scrollTrackX, listTop, scrollTrackX + 4, listBottom, 0xFF1A202E.toInt())
+            graphics.fill(scrollTrackX, listTop, scrollTrackX + 4, listBottom, if (isModern) 0x44000000 else 0xFF1A202E.toInt())
             val thumbColor = when {
-                draggingScrollbar -> 0xFFFFD155.toInt()
+                draggingScrollbar -> resolveAccent(0xFFFFD155.toInt())
                 trackHover -> 0xFF5D7298.toInt()
                 else -> 0xFF3E4E6E.toInt()
             }
@@ -1154,6 +1706,8 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         graphics: GuiGraphicsExtractor,
         upgrade: MagicFindUpgrade,
         ironman: Boolean,
+        isModern: Boolean,
+        statSymbol: String,
         x: Int,
         y: Int,
         w: Int,
@@ -1168,8 +1722,16 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         val hovered = mouseX in x until (x + w) && mouseY in visibleTop until visibleBottom
         val entry = upgrade.entry
 
-        val bg = if (hovered) 0xFF1F2739.toInt() else 0xFF151B27.toInt()
-        val border = if (hovered) 0xFF4A5C80.toInt() else 0xFF242E42.toInt()
+        val bg = if (isModern) {
+            if (hovered) 0x662B364E else 0x40121824
+        } else {
+            if (hovered) 0xFF1F2739.toInt() else 0xFF151B27.toInt()
+        }
+        val border = if (isModern) {
+            if (hovered) 0xAA5A729C.toInt() else 0x443A4864
+        } else {
+            if (hovered) 0xFF4A5C80.toInt() else 0xFF242E42.toInt()
+        }
         graphics.fill(x, y, x + w, y + h, bg)
         graphics.outline(x, y, w, h, border)
 
@@ -1181,51 +1743,46 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         }
         graphics.fill(x, y, x + 2, y + h, stripeColor)
 
-        // Item icon
         graphics.fakeItem(entry.icon, x + 6, y + 9)
 
         val textLeft = x + 26
-        val gainText = "+${MagicFindCatalog.formatMf(upgrade.mfGain)} ✯"
+        val gainText = "+${MagicFindCatalog.formatMf(upgrade.mfGain)} $statSymbol"
         val gainW = font.width(gainText)
 
-        // Right-hand price / efficiency info
         val rightTopText = if (!ironman && upgrade.coinsPerMf != null) {
-            "${MagicFindPriceService.formatCoins(upgrade.coinsPerMf)} / ✯"
+            "${MagicFindPriceService.formatCoins(upgrade.coinsPerMf)} / $statSymbol"
         } else {
             gainText
         }
         val rightTopColor = if (!ironman && upgrade.coinsPerMf != null) 0xFFFFD155.toInt() else 0xFF55FF7F.toInt()
         val rightTopW = font.width(rightTopText)
 
-        // Title on top row
         val maxNameW = (w - 26 - rightTopW - (if (!ironman && upgrade.coinsPerMf != null) gainW + 18 else 14)).coerceAtLeast(40)
         val nameText = trimToWidth(entry.name, maxNameW)
-        graphics.text(font, nameText, textLeft, y + 5, 0xFFFFFFFF.toInt(), false)
+        graphics.text(font, nameText, textLeft, y + 5, 0xFFFFFFFF.toInt(), isModern)
 
         if (!ironman && upgrade.coinsPerMf != null) {
             val gainX = textLeft + font.width(nameText) + 6
-            graphics.text(font, gainText, gainX, y + 5, 0xFF55FF7F.toInt(), false)
+            graphics.text(font, gainText, gainX, y + 5, 0xFF55FF7F.toInt(), isModern)
         }
-        graphics.text(font, rightTopText, x + w - rightTopW - 6, y + 5, rightTopColor, false)
+        graphics.text(font, rightTopText, x + w - rightTopW - 6, y + 5, rightTopColor, isModern)
 
-        // Second row: cost summary (Normal) or Ironman obtainment guide (Ironman / Grind)
         val subText = if (ironman || upgrade.totalCostCoins == null) {
             upgrade.ironmanGuide.ifBlank { entry.detail }
         } else {
             upgrade.costSummary
         }
-        val subColor = if (!ironman && upgrade.totalCostCoins != null) 0xFFB8C4DC.toInt() else 0xFF98A2B8.toInt()
+        val subColor = if (!ironman && upgrade.totalCostCoins != null) 0xFFC5D0E6.toInt() else 0xFFA2AEC6.toInt()
         graphics.text(font, trimToWidth(subText, w - 34), textLeft, y + 19, subColor, false)
 
-        // Hover tooltip
         if (hovered && visibleBottom > visibleTop) {
             val lines = mutableListOf<Component>(
                 Component.literal(entry.name).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                Component.literal("Potential Gain: +${MagicFindCatalog.formatMf(upgrade.mfGain)} ✯ (${entry.bonusText})")
+                Component.literal("Potential Gain: +${MagicFindCatalog.formatMf(upgrade.mfGain)} $statSymbol (${entry.bonusText})")
                     .withStyle(ChatFormatting.GREEN),
             )
             if (!ironman && upgrade.totalCostCoins != null && upgrade.coinsPerMf != null) {
-                lines += Component.literal("Est. Cost: ${upgrade.costSummary}  (${MagicFindPriceService.formatCoins(upgrade.coinsPerMf)} / ✯)")
+                lines += Component.literal("Est. Cost: ${upgrade.costSummary}  (${MagicFindPriceService.formatCoins(upgrade.coinsPerMf)} / $statSymbol)")
                     .withStyle(ChatFormatting.YELLOW)
             }
             if (upgrade.ironmanGuide.isNotBlank()) {
@@ -1264,7 +1821,7 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         val h = bottom - top
         val profile = MagicFindProfile.data
 
-        graphics.fill(left, top, right, bottom, 0xFF131824.toInt())
+        graphics.fill(left, top, right, bottom, 0xEE131824.toInt())
         graphics.outline(left, top, w, h, 0xFF3D567A.toInt())
 
         var y = top + 12
@@ -1281,10 +1838,10 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
 
         y += 18
         val steps = listOf(
-            Triple(profile.flatBonusesScanned, "1. Open /stats ➜ Magic Find ➜ Flat Bonuses", "Scans Beacon, Cookie, God Pot, Combat, Pet Score"),
-            Triple(profile.shardsScanned, "2. Open /am (flip through Attribute pages)", "Scans all 18 Fortune Attribute Shards"),
-            Triple(profile.accessoriesScanned, "3. Open /ab (flip through Accessory Bag)", "Scans all Magic Find accessory tiers"),
-            Triple(profile.petsScanned, "4. Open /pets (flip through Pet pages)", "Scans Pet Score & Fishing / Diana / Combat pets"),
+            Triple(profile.flatBonusesScanned && profile.trackingFlatBonusesScanned, "1. Open /stats ➜ Magic Find & Tracking ➜ Flat Bonuses", "Scans Beacon, Cookie, God Pot, Brain Food, Eman 9, Pet Score"),
+            Triple(profile.shardsScanned, "2. Open /am (flip through Attribute pages)", "Scans all 32 Magic Find & Tracking Attribute Shards"),
+            Triple(profile.accessoriesScanned, "3. Open /ab (flip through Accessory Bag)", "Scans Magic Find & Tracking accessories + Codex rarity"),
+            Triple(profile.petsScanned, "4. Open /pets (flip through Pet pages)", "Scans Pet Score & Fishing / Diana / Mythic pets"),
             Triple(profile.beaconPowerExpiresAtMs > 0L, "5. Click your Island Beacon (Optional)", "Starts live Beacon fuel countdown timer"),
         )
 
@@ -1310,7 +1867,6 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
             y += stepPitch
         }
 
-        // Bottom info + Continue button
         val progressText = "Scanned $completedCount / ${steps.size} steps — saved automatically across restarts!"
         graphics.text(font, trimToWidth(progressText, w - 180), left + 14, footerY + 7, 0xFF8C96AA.toInt(), false)
 
@@ -1340,46 +1896,319 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         mouseX: Int,
         mouseY: Int,
     ) {
-        val profile = MagicFindProfile.data
+        // Sub-tab bar: General | GUI
+        var tx = left
+        tx = drawFilterPill(
+            graphics = graphics,
+            x = tx,
+            y = top - 2,
+            selected = settingsSubTab == SettingsSubTab.GENERAL,
+            borderColor = resolveAccent(0xFF5CE1FF.toInt()),
+            segments = listOf("General & Scans" to 0xFFFFFFFF.toInt()),
+            mouseX = mouseX,
+            mouseY = mouseY,
+        ) {
+            settingsSubTab = SettingsSubTab.GENERAL
+        } + 6
+
+        drawFilterPill(
+            graphics = graphics,
+            x = tx,
+            y = top - 2,
+            selected = settingsSubTab == SettingsSubTab.GUI,
+            borderColor = resolveAccent(0xFFB87BFF.toInt()),
+            segments = listOf("GUI" to 0xFFE2B8FF.toInt()),
+            mouseX = mouseX,
+            mouseY = mouseY,
+        ) {
+            settingsSubTab = SettingsSubTab.GUI
+        }
+
+        val bodyStartY = top + 20
+        if (settingsSubTab == SettingsSubTab.GUI) {
+            renderGuiSettingsSubTab(graphics, left, bodyStartY, right, bottom, mouseX, mouseY)
+        } else {
+            renderGeneralSettingsSubTab(graphics, left, bodyStartY, right, bottom, mouseX, mouseY)
+        }
+    }
+
+    private fun renderGuiSettingsSubTab(
+        graphics: GuiGraphicsExtractor,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
         val config = SkydreamsConfig.data
+        val isModern = config.uiStyle == UiStyle.MODERN
         val maxW = right - left
+        val rowBg = if (isModern) 0x55141A26 else 0xFF171C28.toInt()
+        val rowBorder = if (isModern) 0x663A4864 else 0xFF242D3F.toInt()
 
-        graphics.text(font, "Settings & Scan Cache", left, top, 0xFFFFFFFF.toInt(), true)
-        graphics.text(
-            font,
-            trimToWidth("Zero background polling — scans only on /sd open or menu view.", maxW),
-            left,
-            top + 12,
-            0xFF98A2B8.toInt(),
-            false,
-        )
+        var y = top
 
-        // Row 1: UI Style selector (Modern vs Classic)
-        var y = top + 25
-        graphics.fill(left, y, right, y + 22, 0xFF171C28.toInt())
-        graphics.outline(left, y, maxW, 22, 0xFF242D3F.toInt())
-        graphics.text(font, "UI Style", left + 8, y + 7, 0xFFFFFFFF.toInt(), false)
+        // Row 1: GUI Style (Modern Glass HUD vs Classic)
+        graphics.fill(left, y, right, y + 24, rowBg)
+        graphics.outline(left, y, maxW, 24, rowBorder)
+        graphics.text(font, "GUI Style", left + 8, y + 8, 0xFFFFFFFF.toInt(), isModern)
 
         val classicW = font.width("Classic") + 14
-        val modernW = font.width("Modern") + 14
+        val modernW = font.width("Modern (Glass)") + 14
         val classicX = right - classicW - 6
         val modernX = classicX - modernW - 4
-        val toggleY = y + 3
-
-        drawStyleToggle(graphics, modernX, toggleY, modernW, 16, "Modern", config.uiStyle == UiStyle.MODERN, mouseX, mouseY) {
+        drawStyleToggle(graphics, modernX, y + 4, modernW, 16, "Modern (Glass)", config.uiStyle == UiStyle.MODERN, mouseX, mouseY) {
             config.uiStyle = UiStyle.MODERN
             SkydreamsConfig.save()
         }
-        drawStyleToggle(graphics, classicX, toggleY, classicW, 16, "Classic", config.uiStyle == UiStyle.CLASSIC, mouseX, mouseY) {
+        drawStyleToggle(graphics, classicX, y + 4, classicW, 16, "Classic", config.uiStyle == UiStyle.CLASSIC, mouseX, mouseY) {
             config.uiStyle = UiStyle.CLASSIC
             SkydreamsConfig.save()
         }
 
-        // Row 2: Profile Mode selector (Normal BZ/AH vs Ironman)
-        y += 25
-        graphics.fill(left, y, right, y + 22, 0xFF171C28.toInt())
-        graphics.outline(left, y, maxW, 22, 0xFF242D3F.toInt())
-        graphics.text(font, "Upgrades Mode", left + 8, y + 7, 0xFFFFFFFF.toInt(), false)
+        // Row 2: Background Opacity (draggable slider 20%..100%)
+        y += 28
+        graphics.fill(left, y, right, y + 26, rowBg)
+        graphics.outline(left, y, maxW, 26, rowBorder)
+        graphics.text(font, "Background Opacity", left + 8, y + 9, 0xFFFFFFFF.toInt(), isModern)
+
+        val pctLabel = "${config.backgroundOpacity}%"
+        val pctW = font.width("100%") + 4
+        val sliderW = minOf(160, (maxW - 150).coerceAtLeast(80))
+        val sliderH = 12
+        val sliderX = right - pctW - sliderW - 10
+        val sliderY = y + 7
+
+        opacitySliderX = sliderX
+        opacitySliderY = sliderY
+        opacitySliderW = sliderW
+        opacitySliderH = sliderH
+
+        val sliderRatio = ((config.backgroundOpacity - 20) / 80.0).coerceIn(0.0, 1.0)
+        graphics.fill(sliderX, sliderY + 3, sliderX + sliderW, sliderY + sliderH - 3, 0xFF0E121A.toInt())
+        val fillW = (sliderW * sliderRatio).roundToInt()
+        val accent = resolveAccent(0xFF5CE1FF.toInt())
+        if (fillW > 0) {
+            graphics.fill(sliderX, sliderY + 3, sliderX + fillW, sliderY + sliderH - 3, accent)
+        }
+        graphics.outline(sliderX, sliderY + 3, sliderW, sliderH - 6, 0xFF3E4E6E.toInt())
+        val knobX = (sliderX + fillW - 3).coerceIn(sliderX, sliderX + sliderW - 6)
+        graphics.fill(knobX, sliderY, knobX + 6, sliderY + sliderH, 0xFFFFFFFF.toInt())
+        graphics.outline(knobX, sliderY, 6, sliderH, accent)
+
+        graphics.text(font, pctLabel, right - pctW - 4, y + 9, 0xFFE2ECFF.toInt(), isModern)
+
+        // Row 3: Background Tint Color Swatches
+        y += 30
+        graphics.fill(left, y, right, y + 26, rowBg)
+        graphics.outline(left, y, maxW, 26, rowBorder)
+        val activeBgName = bgColorPresets.firstOrNull { it.rgb == config.backgroundColorRgb }?.name ?: "Custom"
+        graphics.text(font, "Background Color ($activeBgName)", left + 8, y + 9, 0xFFFFFFFF.toInt(), isModern)
+
+        val swatchSize = 16
+        val swatchGap = 5
+        var swX = right - (bgColorPresets.size * (swatchSize + swatchGap)) - 2
+        val swY = y + 5
+        for (preset in bgColorPresets) {
+            val selected = config.backgroundColorRgb == preset.rgb
+            val hovered = isInside(mouseX, mouseY, swX, swY, swatchSize, swatchSize)
+            graphics.fill(swX, swY, swX + swatchSize, swY + swatchSize, (0xFF shl 24) or shiftBrightness(preset.rgb, 26))
+            val outlineColor = when {
+                selected -> 0xFFFFFFFF.toInt()
+                hovered -> 0xFF98B4E0.toInt()
+                else -> 0xFF3A465C.toInt()
+            }
+            graphics.outline(swX, swY, swatchSize, swatchSize, outlineColor)
+            if (selected) {
+                graphics.text(font, "✓", swX + 4, swY + 4, 0xFFFFFFFF.toInt(), true)
+            }
+            if (hovered) {
+                pendingTooltip = listOf(Component.literal("Background: ${preset.name}").withStyle(ChatFormatting.AQUA))
+            }
+            clickRegions += ClickRegion(swX, swY, swatchSize, swatchSize) {
+                config.backgroundColorRgb = preset.rgb
+                SkydreamsConfig.save()
+            }
+            swX += swatchSize + swatchGap
+        }
+
+        // Row 4: Accent Color Swatches
+        y += 30
+        graphics.fill(left, y, right, y + 26, rowBg)
+        graphics.outline(left, y, maxW, 26, rowBorder)
+        val activeAccName = accentColorPresets.firstOrNull { it.rgb == config.accentColorRgb }?.name ?: "Custom"
+        graphics.text(font, "Accent Color ($activeAccName)", left + 8, y + 9, 0xFFFFFFFF.toInt(), isModern)
+
+        var acX = right - (accentColorPresets.size * (swatchSize + swatchGap)) - 2
+        val acY = y + 5
+        for (preset in accentColorPresets) {
+            val selected = config.accentColorRgb == preset.rgb
+            val hovered = isInside(mouseX, mouseY, acX, acY, swatchSize, swatchSize)
+            if (preset.rgb == 0) {
+                // Split Cyan / Purple icon for "Auto"
+                graphics.fill(acX, acY, acX + swatchSize / 2, acY + swatchSize, 0xFF5CE1FF.toInt())
+                graphics.fill(acX + swatchSize / 2, acY, acX + swatchSize, acY + swatchSize, 0xFFB87BFF.toInt())
+            } else {
+                graphics.fill(acX, acY, acX + swatchSize, acY + swatchSize, (0xFF shl 24) or preset.rgb)
+            }
+            val outlineColor = when {
+                selected -> 0xFFFFFFFF.toInt()
+                hovered -> 0xFFC5D4EE.toInt()
+                else -> 0xFF3A465C.toInt()
+            }
+            graphics.outline(acX, acY, swatchSize, swatchSize, outlineColor)
+            if (hovered) {
+                val tip = if (preset.rgb == 0) "Accent: Auto (matches active tab)" else "Accent: ${preset.name}"
+                pendingTooltip = listOf(Component.literal(tip).withStyle(ChatFormatting.AQUA))
+            }
+            clickRegions += ClickRegion(acX, acY, swatchSize, swatchSize) {
+                config.accentColorRgb = preset.rgb
+                SkydreamsConfig.save()
+            }
+            acX += swatchSize + swatchGap
+        }
+
+        // Row 5 & 6: 2x2 Tweaks Grid
+        y += 32
+        val halfGap = 6
+        val halfW = (maxW - halfGap) / 2
+
+        drawTweakRow(
+            graphics, left, y, halfW, 22, rowBg, rowBorder, isModern,
+            label = "Modern Columns",
+            valueLabel = "${config.modernColumns} Cols",
+            active = true,
+            mouseX = mouseX,
+            mouseY = mouseY,
+        ) {
+            config.modernColumns = if (config.modernColumns == 3) 2 else 3
+            SkydreamsConfig.save()
+        }
+
+        drawTweakRow(
+            graphics, left + halfW + halfGap, y, halfW, 22, rowBg, rowBorder, isModern,
+            label = "Percentages",
+            valueLabel = if (config.showPercentages) "ON" else "OFF",
+            active = config.showPercentages,
+            mouseX = mouseX,
+            mouseY = mouseY,
+        ) {
+            config.showPercentages = !config.showPercentages
+            SkydreamsConfig.save()
+        }
+
+        y += 26
+        drawTweakRow(
+            graphics, left, y, halfW, 22, rowBg, rowBorder, isModern,
+            label = "Item Icons",
+            valueLabel = if (config.showCardIcons) "ON" else "OFF",
+            active = config.showCardIcons,
+            mouseX = mouseX,
+            mouseY = mouseY,
+        ) {
+            config.showCardIcons = !config.showCardIcons
+            SkydreamsConfig.save()
+        }
+
+        drawTweakRow(
+            graphics, left + halfW + halfGap, y, halfW, 22, rowBg, rowBorder, isModern,
+            label = "Dim World",
+            valueLabel = if (config.dimBehindWindow) "ON" else "OFF",
+            active = config.dimBehindWindow,
+            mouseX = mouseX,
+            mouseY = mouseY,
+        ) {
+            config.dimBehindWindow = !config.dimBehindWindow
+            SkydreamsConfig.save()
+        }
+
+        // Bottom Reset GUI button
+        y += 30
+        val resetLabel = "Reset GUI Defaults"
+        val resetW = font.width(resetLabel) + 16
+        val resetHover = isInside(mouseX, mouseY, left, y, resetW, 20)
+        graphics.fill(left, y, left + resetW, y + 20, if (resetHover) 0xFF3E3524.toInt() else 0xFF28231A.toInt())
+        graphics.outline(left, y, resetW, 20, 0xFFFFD155.toInt())
+        graphics.text(font, resetLabel, left + 8, y + 6, 0xFFFFE7A0.toInt(), false)
+        clickRegions += ClickRegion(left, y, resetW, 20) {
+            SkydreamsConfig.resetGuiDefaults()
+            settingsFeedback = "✓ GUI defaults restored!"
+            settingsFeedbackUntilMs = System.currentTimeMillis() + 3_000L
+        }
+
+        if (settingsFeedback.isNotEmpty() && System.currentTimeMillis() < settingsFeedbackUntilMs && y + 25 <= bottom) {
+            graphics.text(font, settingsFeedback, left + resetW + 10, y + 6, 0xFF55FF7F.toInt(), false)
+        }
+    }
+
+    private fun drawTweakRow(
+        graphics: GuiGraphicsExtractor,
+        x: Int,
+        y: Int,
+        w: Int,
+        h: Int,
+        rowBg: Int,
+        rowBorder: Int,
+        isModern: Boolean,
+        label: String,
+        valueLabel: String,
+        active: Boolean,
+        mouseX: Int,
+        mouseY: Int,
+        onClick: () -> Unit,
+    ) {
+        val hovered = isInside(mouseX, mouseY, x, y, w, h)
+        graphics.fill(x, y, x + w, y + h, if (hovered) 0x77253249 else rowBg)
+        graphics.outline(x, y, w, h, if (hovered) resolveAccent(0xFF5CE1FF.toInt()) else rowBorder)
+        graphics.text(font, label, x + 7, y + 7, 0xFFFFFFFF.toInt(), isModern)
+
+        val pillW = font.width(valueLabel) + 10
+        val px = x + w - pillW - 4
+        val py = y + 3
+        graphics.fill(px, py, px + pillW, py + h - 6, if (active) 0xFF204832.toInt() else 0xFF2B2228.toInt())
+        graphics.outline(px, py, pillW, h - 6, if (active) 0xFF55FF7F.toInt() else 0xFF6B4850.toInt())
+        graphics.text(
+            font,
+            valueLabel,
+            px + 5,
+            py + ((h - 6) - font.lineHeight) / 2,
+            if (active) 0xFF7BFF9C.toInt() else 0xFFC59EA6.toInt(),
+            false,
+        )
+        clickRegions += ClickRegion(x, y, w, h, onClick = onClick)
+    }
+
+    private fun renderGeneralSettingsSubTab(
+        graphics: GuiGraphicsExtractor,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
+        val profile = MagicFindProfile.data
+        val config = SkydreamsConfig.data
+        val isModern = config.uiStyle == UiStyle.MODERN
+        val maxW = right - left
+        val rowBg = if (isModern) 0x55141A26 else 0xFF171C28.toInt()
+        val rowBorder = if (isModern) 0x663A4864 else 0xFF242D3F.toInt()
+
+        graphics.text(
+            font,
+            trimToWidth("Zero background polling — scans only on /sd open or menu view.", maxW),
+            left,
+            top,
+            0xFFA2AEC6.toInt(),
+            false,
+        )
+
+        // Row 1: Profile Mode selector (Normal BZ/AH vs Ironman)
+        var y = top + 14
+        graphics.fill(left, y, right, y + 22, rowBg)
+        graphics.outline(left, y, maxW, 22, rowBorder)
+        graphics.text(font, "Upgrades Mode", left + 8, y + 7, 0xFFFFFFFF.toInt(), isModern)
 
         val ironmanW = font.width("Ironman") + 14
         val normalW = font.width("Normal (BZ/AH)") + 14
@@ -1397,20 +2226,28 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         }
 
         // Scan cache rows
-        y += 26
+        y += 27
         val now = System.currentTimeMillis()
         val beaconRem = profile.beaconPowerExpiresAtMs - now
         val beaconState = when {
             beaconRem > 0L -> "Active (${MagicFindCatalog.formatDurationShort(beaconRem)} left)"
             profile.beaconMfFromStats > 0.0 -> "Scanned (+${MagicFindCatalog.formatMf(profile.beaconMfFromStats)} ✯)"
+            profile.trackingBeaconFromStats > 0.0 -> "Scanned (+${MagicFindCatalog.formatMf(profile.trackingBeaconFromStats)} ${TrackingCatalog.SYMBOL})"
             profile.beaconScanned -> "Scanned (Off / Expired)"
             else -> "Open /stats Flat Bonuses or Beacon"
         }
 
+        val totalTrackedShards = MagicFindRepository.current.shards.size + TrackingRepository.current.shards.size
+        val flatStatus = when {
+            profile.flatBonusesScanned && profile.trackingFlatBonusesScanned -> "Scanned (MF + Tracking)"
+            profile.flatBonusesScanned -> "Scanned (MF — open Tracking too)"
+            profile.trackingFlatBonusesScanned -> "Scanned (Tracking — open MF too)"
+            else -> "Open /stats ➜ MF & Tracking"
+        }
         val rows = listOf(
-            "Magic Find Data" to MagicFindRepository.sourceLabel,
-            "/stats Flat Bonuses" to if (profile.flatBonusesScanned) "Scanned" else "Open /stats ➜ Magic Find",
-            "Attribute Shards (/am)" to if (profile.shardsScanned) "Scanned (${profile.shardLevels.size}/${MagicFindRepository.current.shards.size})" else "Flip through /am",
+            "SkyDreams Data" to MagicFindRepository.sourceLabel,
+            "/stats Flat Bonuses" to flatStatus,
+            "Attribute Shards (/am)" to if (profile.shardsScanned) "Scanned (${profile.shardLevels.size}/$totalTrackedShards)" else "Flip through /am",
             "Island Beacon" to beaconState,
             "Accessory Bag (/ab)" to if (profile.accessoriesScanned) "Scanned (${profile.obtainedAccessoryIds.size} IDs)" else "Flip through /ab",
             "Pets / Pet Score" to if (profile.petsScanned) {
@@ -1421,8 +2258,8 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         )
 
         for ((label, state) in rows) {
-            graphics.fill(left, y, right, y + 19, 0xFF171C28.toInt())
-            graphics.text(font, label, left + 8, y + 5, 0xFFFFFFFF.toInt(), false)
+            graphics.fill(left, y, right, y + 19, rowBg)
+            graphics.text(font, label, left + 8, y + 5, 0xFFFFFFFF.toInt(), isModern)
             val good = state.startsWith("Scanned") || state.startsWith("Active") || state.startsWith("GitHub") || state.startsWith("Bundled")
             val stateColor = if (good) 0xFF55FF7F.toInt() else 0xFF8C96AA.toInt()
             val trimmedState = trimToWidth(state, maxW - font.width(label) - 24)
@@ -1431,7 +2268,7 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         }
 
         // Action buttons
-        val btnY = y + 5
+        val btnY = y + 6
         val refreshText = "Refresh Live Gear"
         val refreshW = font.width(refreshText) + 14
         val refreshHover = isInside(mouseX, mouseY, left, btnY, refreshW, 20)
@@ -1495,7 +2332,7 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
             else -> 0xFF131822.toInt()
         }
         graphics.fill(x, y, x + w, y + h, bg)
-        graphics.outline(x, y, w, h, if (active) 0xFF5CE1FF.toInt() else 0xFF2E384E.toInt())
+        graphics.outline(x, y, w, h, if (active) resolveAccent(0xFF5CE1FF.toInt()) else 0xFF2E384E.toInt())
         graphics.text(
             font,
             label,
@@ -1507,12 +2344,33 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
         clickRegions += ClickRegion(x, y, w, h, onClick = onClick)
     }
 
+    private fun updateOpacityFromMouseX(mouseX: Double) {
+        if (opacitySliderW <= 0) return
+        val fraction = ((mouseX - opacitySliderX) / opacitySliderW.toDouble()).coerceIn(0.0, 1.0)
+        val pct = (20 + (fraction * 80.0).roundToInt()).coerceIn(20, 100)
+        if (SkydreamsConfig.data.backgroundOpacity != pct) {
+            SkydreamsConfig.data.backgroundOpacity = pct
+        }
+    }
+
     override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
         val mx = event.x()
         val my = event.y()
         if (event.button() == 0) {
+            // Check opacity slider in Settings -> GUI
+            if (!showTutorialOverlay && activeTab == MainTab.SETTINGS && settingsSubTab == SettingsSubTab.GUI &&
+                opacitySliderW > 0 &&
+                mx >= opacitySliderX - 4 && mx <= opacitySliderX + opacitySliderW + 4 &&
+                my >= opacitySliderY - 4 && my <= opacitySliderY + opacitySliderH + 4
+            ) {
+                draggingOpacitySlider = true
+                updateOpacityFromMouseX(mx)
+                SkydreamsConfig.save()
+                return true
+            }
+
             // Start dragging scrollbar if clicked on the track
-            val scrollableTab = !showTutorialOverlay && (activeTab == MainTab.MAGIC_FIND || activeTab == MainTab.UPGRADES)
+            val scrollableTab = !showTutorialOverlay && (activeTab == MainTab.TRACKING || activeTab == MainTab.MAGIC_FIND || activeTab == MainTab.UPGRADES)
             if (scrollableTab && maxScroll > 0 && scrollTrackHeight > 0 &&
                 mx >= scrollTrackX - 3 && mx <= scrollTrackX + 7 &&
                 my >= scrollTrackTop && my <= scrollTrackTop + scrollTrackHeight
@@ -1542,6 +2400,10 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
     }
 
     override fun mouseDragged(event: MouseButtonEvent, dragX: Double, dragY: Double): Boolean {
+        if (draggingOpacitySlider && event.button() == 0) {
+            updateOpacityFromMouseX(event.x())
+            return true
+        }
         if (draggingScrollbar && event.button() == 0) {
             updateScrollFromMouseY(event.y())
             return true
@@ -1550,6 +2412,11 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
     }
 
     override fun mouseReleased(event: MouseButtonEvent): Boolean {
+        if (draggingOpacitySlider && event.button() == 0) {
+            draggingOpacitySlider = false
+            SkydreamsConfig.save()
+            return true
+        }
         if (draggingScrollbar && event.button() == 0) {
             draggingScrollbar = false
             return true
@@ -1565,7 +2432,7 @@ class SkydreamsScreen : Screen(Component.literal("SkyDreams")) {
     }
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
-        val scrollableTab = !showTutorialOverlay && (activeTab == MainTab.MAGIC_FIND || activeTab == MainTab.UPGRADES)
+        val scrollableTab = !showTutorialOverlay && (activeTab == MainTab.TRACKING || activeTab == MainTab.MAGIC_FIND || activeTab == MainTab.UPGRADES)
         if (scrollableTab && maxScroll > 0) {
             val contentLeft = panelX + sidebarWidth
             if (mouseX >= contentLeft && mouseX <= panelX + panelWidth &&

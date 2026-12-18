@@ -14,12 +14,28 @@ enum class UiStyle(val label: String) {
 }
 
 @Serializable
+enum class UpdateStream(val label: String, val description: String) {
+    FULL("Full", "Only notifies for full stable releases."),
+    BETA("Beta", "Includes beta and pre-release updates."),
+    NONE("None", "Disables automatic update checks."),
+}
+
+@Serializable
 data class ConfigData(
     var enabled: Boolean = true,
     var uiStyle: UiStyle = UiStyle.MODERN,
+    var updateStream: UpdateStream = UpdateStream.BETA,
     var showGlobalInSubTabs: Boolean = true,
     var ironmanMode: Boolean = false,
     var completedSetupTutorial: Boolean = false,
+    // Modern GUI customization (Settings -> GUI)
+    var backgroundOpacity: Int = 72, // 20..100 (%)
+    var backgroundColorRgb: Int = 0x0E1118, // Base RGB tint (default Midnight)
+    var accentColorRgb: Int = 0, // 0 = Auto (follows active section color)
+    var dimBehindWindow: Boolean = false, // Off = crisp translucent HUD over world
+    var showPercentages: Boolean = true, // Show right-aligned XX.X% on Modern bars
+    var showCardIcons: Boolean = true, // Show SkyBlock item icons beside titles
+    var modernColumns: Int = 3, // 2 or 3 columns in Modern HUD
 )
 
 object SkydreamsConfig {
@@ -44,7 +60,7 @@ object SkydreamsConfig {
         }
 
         try {
-            val content = Files.readString(path)
+            val content = Files.readString(path).removePrefix("\uFEFF")
             data = json.decodeFromString<ConfigData>(content)
         } catch (e: Exception) {
             SkydreamsMod.logger.error("Failed to load SkyDreams config, using defaults.", e)
@@ -60,5 +76,16 @@ object SkydreamsConfig {
         } catch (e: Exception) {
             SkydreamsMod.logger.error("Failed to save SkyDreams config.", e)
         }
+    }
+
+    fun resetGuiDefaults() {
+        data.backgroundOpacity = 72
+        data.backgroundColorRgb = 0x0E1118
+        data.accentColorRgb = 0
+        data.dimBehindWindow = false
+        data.showPercentages = true
+        data.showCardIcons = true
+        data.modernColumns = 3
+        save()
     }
 }

@@ -2,6 +2,26 @@
 
 All notable changes to **SkyDreams** will be documented in this file.
 
+## [0.3.0-beta.2] - 2026-12-18
+### Added
+- **Full Tracking Stat Tab (SkyBlock `0.27.3`):**
+  - Added an expandable **Tracking** sidebar section with dedicated **Diana**, **Fishing**, **Combat**, **Mining**, and **Foraging** sub-menus using Hypixel's official purple Tracking symbol.
+  - Added all 28 official Tracking sources across **14 Attribute Shards** (`Dodo`, `Doomspiral`, `Tiamat`, `Sphinx`, `Nozzlenose`, `Lotum`, `Shuddersquid`, `Sneaky Tiki`, `Water Snake`, `Badger`, `Gazer`, `Ant`, `Rockmite`, `Fluffling`), **Mythic Baby Yeti & Mythic Griffin Pets** (with smart Mythic Griffin Upgrade Stone suggestion when Legendary is already owned), **Future Calories Talisman** & **Beastslayer's Codex** (rarity-aware), **Golden Fleece**, **Bobbin' Time**, **Island Beacon (Tracking)**, **Enderman Slayer IX**, **Brain Food (0–5)**, **Diana's Bookshelf**, **Celestial Mason Jar**, **Hephaestus' Century Cake** (48h timer + chat listener), **Elusive Hunter**, **Center of the Forest Tier 4**, **Scatha-in-a-Bottle**, and **Blizzard in a Bottle Mixin**.
+  - Added bundled `data/tracking.json` with pre-loaded official shard & item skull textures plus one-time async GitHub sync.
+  - Added zero-lag scanning for `/stats ➜ Tracking ➜ Flat Bonuses`, Tracking Attribute Shards in `/am`, live Tab List Tracking stat badge, pet rarities in `/pets`, Beastslayer's Codex rarity in `/ab`, Beacon Tracking selection, Slayer menu, and Heart of the Forest.
+- **Upgrades Tab — Magic Find & Tracking Switcher:**
+  - Added a **`✯ Magic Find` | `Tracking`** switcher at the top of **Upgrades** so you can view cheapest BZ/AH upgrades (`Best Coins / stat` & `Cheapest Total`) and **Ironman Roadmaps** for both stats.
+- **New `Modern (Glass)` Translucent HUD & `Settings ➜ GUI` Tab:**
+  - Added a sleek, borderless translucent HUD style with live percentage readouts and smooth crimson → amber → neon-green progress bars (while preserving the `0.3.0-beta.1` solid card layout under **Classic**).
+  - Added a dedicated **Settings ➜ `GUI`** tab with live customization: **GUI Style** (`Modern (Glass)` / `Classic`), draggable **Background Opacity** slider (`20%–100%`), 6 **Background Color** tint swatches, 7 **Accent Color** swatches, **Modern Columns (`2`/`3`)**, **Percentages**, **Item Icons**, **Dim World**, and **Reset GUI Defaults**.
+- **New `About` Main Page & GitHub Update Checker:**
+  - Added an **About** landing page at the top of the sidebar displaying the installed version in green when up to date, or a red `old ➜ new` version indicator with a direct **`Download Update`** button when outdated.
+  - Added a configurable **Update Stream** (`Beta` / `Full` / `None`), quick links (**GitHub**, **Releases**, **Check Updates**, **Setup Guide**), and a **Used Software & Data** section.
+- **Sidebar Polish:** Added crisp icons across the left sidebar (**`✦ About`**, **`Tracking`**, **`✯ Magic Find`**, **`▲ Upgrades`**, and **`⚙ Settings`**).
+
+### Fixed
+- Stripped UTF-8 BOM headers from bundled `data/tracking.json` & `data/magic_find.json` and added defensive BOM stripping in both repositories so all 32 Attribute Shards always load reliably.
+
 ## [0.3.0-beta.1] - 2026-12-18
 ### Added
 - **Modern & Classic UI Themes:**

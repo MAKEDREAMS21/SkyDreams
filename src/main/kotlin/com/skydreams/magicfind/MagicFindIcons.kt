@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableMultimap
 import com.mojang.authlib.GameProfile
 import com.mojang.authlib.properties.Property
 import com.mojang.authlib.properties.PropertyMap
+import com.skydreams.tracking.TrackingRepository
 import net.minecraft.client.Minecraft
 import net.minecraft.core.component.DataComponents
 import net.minecraft.nbt.CompoundTag
@@ -60,8 +61,9 @@ object MagicFindIcons {
             }
         }
 
-        // 4. Pre-loaded official Hypixel SkyBlock skull texture from data/magic_find.json
+        // 4. Pre-loaded official Hypixel SkyBlock skull texture from data/magic_find.json or data/tracking.json
         val defaultTexture = MagicFindRepository.current.defaultSkullTextures[key]
+            ?: TrackingRepository.current.defaultSkullTextures[key]
         if (!defaultTexture.isNullOrBlank()) {
             val skull = buildSkullFromTexture("default:$key", defaultTexture, skyblockId)
             runtimeCache[key] = skull
