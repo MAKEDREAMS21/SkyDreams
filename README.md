@@ -4,6 +4,16 @@ A client-side Hypixel SkyBlock quality-of-life mod for **Minecraft 26.2** (Fabri
 
 > **Safety Notice:** All third-party Minecraft mods are officially **Use at Your Own Risk** on Hypixel. SkyDreams strictly follows read-only, client-side design rules (no automation, no macros, no packet manipulation, no click cancelling). See [HYPIXEL_SAFETY.md](HYPIXEL_SAFETY.md).
 
+## Gallery
+
+| Magic Find Checklist (Modern UI) | Live Upgrades — Normal (BZ / AH) |
+| :---: | :---: |
+| ![Magic Find Modern UI](docs/gallery/magic-find-modern.jpg) | ![Upgrades Normal Mode](docs/gallery/upgrades-normal.jpg) |
+
+| Ironman Upgrade Roadmap |
+| :---: |
+| ![Upgrades Ironman Mode](docs/gallery/upgrades-ironman.jpg) |
+
 ## Requirements
 - **Minecraft:** `26.2`
 - **Fabric Loader:** `0.20.1+`
