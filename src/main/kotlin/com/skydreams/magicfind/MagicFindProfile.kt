@@ -10,14 +10,21 @@ import java.nio.file.Path
 @Serializable
 data class MagicFindProfileData(
     // Cached menu scans (persisted in config/skydreams_magic_find.json across restarts)
+    var flatBonusesScanned: Boolean = false,
+
     var shardsScanned: Boolean = false,
     var shardLevels: MutableMap<String, Int> = mutableMapOf(),
+    var shardRarities: MutableMap<String, String> = mutableMapOf(),
+
+    var cachedSkullTextures: MutableMap<String, String> = mutableMapOf(),
 
     var beaconScanned: Boolean = false,
     var beaconTier: Int = 0,
     var beaconMagicFindSelected: Boolean = false,
     var beaconFuelActive: Boolean = false,
     var beaconScorchedCrystal: Boolean = false,
+    var beaconPowerExpiresAtMs: Long = 0L,
+    var beaconMfFromStats: Double = -1.0, // Direct value parsed from Magic Find -> Flat Bonuses
 
     var accessoriesScanned: Boolean = false,
     var obtainedAccessoryIds: MutableSet<String> = mutableSetOf(),
@@ -25,9 +32,11 @@ data class MagicFindProfileData(
 
     var petsScanned: Boolean = false,
     var petScore: Int = -1,
+    var petScoreMfFromStats: Double = -1.0,
     var ownedPets: MutableSet<String> = mutableSetOf(),
 
     var combatLevel: Int = -1, // -1 = not scanned, 0..60
+    var combatMfFromStats: Double = -1.0,
     var elizabethMfLevel: Int = -1, // -1 = not scanned/set, 0..5
 
     // Permanent consumables (0.27.3)
@@ -76,6 +85,7 @@ data class LiveGearSnapshot(
     val habaneroMinTier: Int = 0,
     val sorrowHelmetEquipped: Boolean = false,
     val crownOfAvariceEquipped: Boolean = false,
+    val crownOfAvariceCoins: Long = -1L,
     val crownOfGreedEquipped: Boolean = false,
 )
 
@@ -121,6 +131,12 @@ object MagicFindProfile {
 
     fun resetCachedScans() {
         data = MagicFindProfileData()
+        live = LiveGearSnapshot()
+        MagicFindIcons.clearRuntime()
+        try {
+            Files.deleteIfExists(profilePath)
+        } catch (_: Exception) {
+        }
         save()
     }
 }

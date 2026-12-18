@@ -1,291 +1,580 @@
-{
-  "schemaVersion": 1,
-  "skyblockPatch": "0.27.3",
-  "shards": [
-    {
-      "id": "cinderbat",
-      "attributeName": "Magic Find",
-      "shardName": "Cinderbat Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Global (All Mobs)",
-      "sections": ["ALL", "FISHING", "FISHING_LAVA", "FISHING_WATER", "COMBAT", "DIANA"],
-      "matchKeywords": ["magic find", "cinderbat"]
-    },
-    {
-      "id": "giant_isopod",
-      "attributeName": "Fisher's Fortune",
-      "shardName": "Giant Isopod Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Fishing Islands",
-      "sections": ["ALL", "FISHING", "FISHING_LAVA", "FISHING_WATER"],
-      "matchKeywords": ["fisher's fortune", "fishers fortune", "giant isopod"]
-    },
-    {
-      "id": "lava_flame",
-      "attributeName": "Magmatic Fortune",
-      "shardName": "Lava Flame Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Magmatic Mobs",
-      "sections": ["ALL", "FISHING", "FISHING_LAVA"],
-      "matchKeywords": ["magmatic fortune", "lava flame"]
-    },
-    {
-      "id": "giant_water_bug",
-      "attributeName": "Aquatic Fortune",
-      "shardName": "Giant Water Bug Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Aquatic Mobs",
-      "sections": ["ALL", "FISHING", "FISHING_WATER"],
-      "matchKeywords": ["aquatic fortune", "giant water bug"]
-    },
-    {
-      "id": "billygoat",
-      "attributeName": "Frozen Fortune",
-      "shardName": "Billygoat Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Frozen Mobs (Winter SC)",
-      "sections": ["ALL", "FISHING", "FISHING_WATER"],
-      "matchKeywords": ["frozen fortune", "billygoat"]
-    },
-    {
-      "id": "minotaur",
-      "attributeName": "Mythological Fortune",
-      "shardName": "Minotaur Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Mythological Mobs",
-      "sections": ["ALL", "DIANA"],
-      "matchKeywords": ["mythological fortune", "minotaur"]
-    },
-    {
-      "id": "drowned",
-      "attributeName": "Undead Fortune",
-      "shardName": "Drowned Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Undead Mobs",
-      "sections": ["ALL", "COMBAT"],
-      "matchKeywords": ["undead fortune", "drowned"]
-    },
-    {
-      "id": "black_widow",
-      "attributeName": "Arthropod Fortune",
-      "shardName": "Black Widow Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Arthropod Mobs",
-      "sections": ["ALL", "COMBAT"],
-      "matchKeywords": ["arthropod fortune", "black widow"]
-    },
-    {
-      "id": "wild_hog",
-      "attributeName": "Animal Fortune",
-      "shardName": "Wild Hog Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Animal Mobs",
-      "sections": ["ALL", "COMBAT"],
-      "matchKeywords": ["animal fortune", "wild hog"]
-    },
-    {
-      "id": "chuckwalla",
-      "attributeName": "Subterranean Fortune",
-      "shardName": "Chuckwalla Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Subterranean Mobs",
-      "sections": ["ALL", "COMBAT"],
-      "matchKeywords": ["subterranean fortune", "chuckwalla"]
-    },
-    {
-      "id": "hideonwall",
-      "attributeName": "Arcane Fortune",
-      "shardName": "Hideonwall Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Arcane Mobs",
-      "sections": ["ALL", "COMBAT"],
-      "matchKeywords": ["arcane fortune", "hideonwall"]
-    },
-    {
-      "id": "hideyho",
-      "attributeName": "Elusive Fortune",
-      "shardName": "Hideyho Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Elusive Mobs",
-      "sections": ["ALL", "COMBAT"],
-      "matchKeywords": ["elusive fortune", "hideyho"]
-    },
-    {
-      "id": "hivethief",
-      "attributeName": "Cubic Fortune",
-      "shardName": "Hivethief Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Cubic Mobs",
-      "sections": ["ALL", "COMBAT"],
-      "matchKeywords": ["cubic fortune", "hivethief"]
-    },
-    {
-      "id": "parakeet",
-      "attributeName": "Airborne Fortune",
-      "shardName": "Parakeet Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Airborne Mobs",
-      "sections": ["ALL", "COMBAT"],
-      "matchKeywords": ["airborne fortune", "parakeet"]
-    },
-    {
-      "id": "wiki_tiki",
-      "attributeName": "Construct Fortune",
-      "shardName": "Wiki Tiki Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Construct Mobs",
-      "sections": ["ALL", "COMBAT"],
-      "matchKeywords": ["construct fortune", "wiki tiki"]
-    },
-    {
-      "id": "hewver",
-      "attributeName": "Critter Fortune",
-      "shardName": "Hewver Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Critter Mobs",
-      "sections": ["ALL", "COMBAT"],
-      "matchKeywords": ["critter fortune", "hewver"]
-    },
-    {
-      "id": "hideonfloor",
-      "attributeName": "Woodland Fortune",
-      "shardName": "Hideonfloor Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Woodland Mobs",
-      "sections": ["ALL", "COMBAT"],
-      "matchKeywords": ["woodland fortune", "hideonfloor"]
-    },
-    {
-      "id": "silkbreeze",
-      "attributeName": "Forager's Fortune",
-      "shardName": "Silkbreeze Shard",
-      "maxLevel": 10,
-      "mfPerLevel": 0.5,
-      "condition": "Foraging Islands",
-      "sections": ["ALL", "COMBAT"],
-      "matchKeywords": ["forager's fortune", "foragers fortune", "silkbreeze"]
-    }
-  ],
-  "accessoryLines": [
-    {
-      "id": "four_leaf_clover",
-      "name": "Four-leaf Clover",
-      "condition": "Global",
-      "sections": ["ALL", "FISHING", "FISHING_LAVA", "FISHING_WATER", "COMBAT", "DIANA"],
-      "tiers": [
-        { "skyblockId": "FOUR_LEAF_CLOVER", "name": "Four-leaf Clover", "magicFind": 4.0 }
-      ]
-    },
-    {
-      "id": "pulse_line",
-      "name": "Pulse Accessory Line",
-      "condition": "Global",
-      "sections": ["ALL", "FISHING", "FISHING_LAVA", "FISHING_WATER", "COMBAT", "DIANA"],
-      "tiers": [
-        { "skyblockId": "PULSE_RING", "name": "Pulse Ring", "magicFind": 0.5 },
-        { "skyblockId": "PULSE_ARTIFACT", "name": "Pulse Artifact", "magicFind": 1.0 },
-        { "skyblockId": "PULSE_RELIC", "name": "Pulse Relic", "magicFind": 1.5 },
-        { "skyblockId": "PULSE_HEIRLOOM", "name": "Pulse Heirloom", "magicFind": 2.0 }
-      ]
-    },
-    {
-      "id": "anguish_line",
-      "name": "Anguish Accessory Line",
-      "condition": "Global",
-      "sections": ["ALL", "FISHING", "FISHING_LAVA", "FISHING_WATER", "COMBAT", "DIANA"],
-      "tiers": [
-        { "skyblockId": "ANGUISH_TALISMAN", "name": "Anguish Talisman", "magicFind": 0.5 },
-        { "skyblockId": "ANGUISH_RING", "name": "Anguish Ring", "magicFind": 1.0 },
-        { "skyblockId": "ANGUISH_ARTIFACT", "name": "Anguish Artifact", "magicFind": 1.5 }
-      ]
-    },
-    {
-      "id": "beastslayers_codex",
-      "name": "Beastslayer's Codex",
-      "condition": "Global",
-      "sections": ["ALL", "FISHING", "FISHING_LAVA", "FISHING_WATER", "COMBAT", "DIANA"],
-      "tiers": [
-        { "skyblockId": "BEASTSLAYERS_CODEX", "name": "Beastslayer's Codex", "magicFind": 1.0 }
-      ]
-    },
-    {
-      "id": "odgers_tooth_line",
-      "name": "Odger's Tooth Accessory",
-      "condition": "Magmatic Mobs",
-      "sections": ["ALL", "FISHING", "FISHING_LAVA"],
-      "tiers": [
-        { "skyblockId": "ODGERS_BRONZE_TOOTH", "name": "Odger's Bronze Tooth", "magicFind": 1.0 },
-        { "skyblockId": "ODGERS_SILVER_TOOTH", "name": "Odger's Silver Tooth", "magicFind": 2.0 },
-        { "skyblockId": "ODGERS_GOLD_TOOTH", "name": "Odger's Gold Tooth", "magicFind": 3.0 },
-        { "skyblockId": "ODGERS_DIAMOND_TOOTH", "name": "Odger's Diamond Tooth", "magicFind": 4.0 }
-      ]
-    },
-    {
-      "id": "shark_tooth_line",
-      "name": "Shark Tooth Accessory",
-      "condition": "Sharks",
-      "sections": ["ALL", "FISHING", "FISHING_WATER"],
-      "tiers": [
-        { "skyblockId": "SHARK_TOOTH_TALISMAN", "name": "Shark Tooth Talisman", "magicFind": 1.0 },
-        { "skyblockId": "SHARK_TOOTH_RING", "name": "Shark Tooth Ring", "magicFind": 2.0 },
-        { "skyblockId": "SHARK_TOOTH_ARTIFACT", "name": "Shark Tooth Artifact", "magicFind": 3.0 },
-        { "skyblockId": "SHARK_TOOTH_RELIC", "name": "Shark Tooth Relic", "magicFind": 4.0 },
-        { "skyblockId": "SHARK_TOOTH_HEIRLOOM", "name": "Shark Tooth Heirloom", "magicFind": 5.0 }
-      ]
-    },
-    {
-      "id": "animal_grimoire_line",
-      "name": "PhD's Grimoire Line",
-      "condition": "Animal Mobs",
-      "sections": ["ALL", "COMBAT"],
-      "tiers": [
-        { "skyblockId": "APPLICANTS_STATEMENT", "name": "Applicant's Statement", "magicFind": 1.0 },
-        { "skyblockId": "STUDENTS_STUDIES", "name": "Student's Studies", "magicFind": 2.0 },
-        { "skyblockId": "MASTERS_THESIS", "name": "Master's Thesis", "magicFind": 3.0 },
-        { "skyblockId": "PHDS_GRIMOIRE", "name": "PhD's Grimoire", "magicFind": 4.0 }
-      ]
-    }
-  ],
-  "constants": {
-    "magicFindCap": 500,
-    "lootingMaxLevel": 7,
-    "lootingMfByLevel": [0.0, 2.5, 5.0, 7.5, 10.0, 15.0, 20.0, 25.0],
-    "beaconMaxTier": 5,
-    "beaconMfPerTier": 0.5,
-    "beaconScorchedBonus": 0.5,
-    "beaconMaxMf": 3.0,
-    "boosterCookieMf": 10.0,
-    "godPotionMf": 10.0,
-    "centuryCakeMf": 1.0,
-    "celestialMasonJarMf": 1.0,
-    "extremelyRealShurikenMf": 5.0,
-    "elizabethMaxLevel": 5,
-    "divineGiftConsumableMax": 5,
-    "dianasBookshelfMf": 1.0,
-    "necronsLadderMf": 1.0,
-    "petScoreMaxMf": 13.0,
-    "combatMaxLevel": 60,
-    "combatMaxMf": 20.0,
-    "bobbinTimeMaxMf": 20.0,
-    "magmaLordMfPerPiece": 2.5,
-    "habaneroTacticsMaxMf": 20.0,
-    "wolfFurMixinMf": 5.0
-  }
+﻿{
+    "schemaVersion":  2,
+    "skyblockPatch":  "0.27.3",
+    "shards":  [
+                   {
+                       "id":  "cinderbat",
+                       "attributeName":  "Magic Find",
+                       "shardName":  "Cinderbat Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Global (All Mobs)",
+                       "sections":  [
+                                        "ALL",
+                                        "FISHING",
+                                        "FISHING_LAVA",
+                                        "FISHING_WATER",
+                                        "COMBAT",
+                                        "DIANA"
+                                    ],
+                       "matchKeywords":  [
+                                             "magic find",
+                                             "cinderbat"
+                                         ]
+                   },
+                   {
+                       "id":  "giant_isopod",
+                       "attributeName":  "Fisher\u0027s Fortune",
+                       "shardName":  "Giant Isopod Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Fishing Islands",
+                       "sections":  [
+                                        "ALL",
+                                        "FISHING",
+                                        "FISHING_LAVA",
+                                        "FISHING_WATER"
+                                    ],
+                       "matchKeywords":  [
+                                             "fisher\u0027s fortune",
+                                             "fishers fortune",
+                                             "giant isopod"
+                                         ]
+                   },
+                   {
+                       "id":  "lava_flame",
+                       "attributeName":  "Magmatic Fortune",
+                       "shardName":  "Lava Flame Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Magmatic Mobs",
+                       "sections":  [
+                                        "ALL",
+                                        "FISHING",
+                                        "FISHING_LAVA"
+                                    ],
+                       "matchKeywords":  [
+                                             "magmatic fortune",
+                                             "lava flame"
+                                         ]
+                   },
+                   {
+                       "id":  "giant_water_bug",
+                       "attributeName":  "Aquatic Fortune",
+                       "shardName":  "Giant Water Bug Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Aquatic Mobs",
+                       "sections":  [
+                                        "ALL",
+                                        "FISHING",
+                                        "FISHING_WATER"
+                                    ],
+                       "matchKeywords":  [
+                                             "aquatic fortune",
+                                             "giant water bug"
+                                         ]
+                   },
+                   {
+                       "id":  "billygoat",
+                       "attributeName":  "Frozen Fortune",
+                       "shardName":  "Billygoat Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Frozen Mobs (Winter SC)",
+                       "sections":  [
+                                        "ALL",
+                                        "FISHING",
+                                        "FISHING_WATER"
+                                    ],
+                       "matchKeywords":  [
+                                             "frozen fortune",
+                                             "billygoat"
+                                         ]
+                   },
+                   {
+                       "id":  "minotaur",
+                       "attributeName":  "Mythological Fortune",
+                       "shardName":  "Minotaur Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Mythological Mobs",
+                       "sections":  [
+                                        "ALL",
+                                        "DIANA"
+                                    ],
+                       "matchKeywords":  [
+                                             "mythological fortune",
+                                             "minotaur"
+                                         ]
+                   },
+                   {
+                       "id":  "drowned",
+                       "attributeName":  "Undead Fortune",
+                       "shardName":  "Drowned Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Undead Mobs",
+                       "sections":  [
+                                        "ALL",
+                                        "COMBAT"
+                                    ],
+                       "matchKeywords":  [
+                                             "undead fortune",
+                                             "drowned"
+                                         ]
+                   },
+                   {
+                       "id":  "black_widow",
+                       "attributeName":  "Arthropod Fortune",
+                       "shardName":  "Black Widow Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Arthropod Mobs",
+                       "sections":  [
+                                        "ALL",
+                                        "COMBAT"
+                                    ],
+                       "matchKeywords":  [
+                                             "arthropod fortune",
+                                             "black widow"
+                                         ]
+                   },
+                   {
+                       "id":  "wild_hog",
+                       "attributeName":  "Animal Fortune",
+                       "shardName":  "Wild Hog Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Animal Mobs",
+                       "sections":  [
+                                        "ALL",
+                                        "COMBAT"
+                                    ],
+                       "matchKeywords":  [
+                                             "animal fortune",
+                                             "wild hog"
+                                         ]
+                   },
+                   {
+                       "id":  "chuckwalla",
+                       "attributeName":  "Subterranean Fortune",
+                       "shardName":  "Chuckwalla Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Subterranean Mobs",
+                       "sections":  [
+                                        "ALL",
+                                        "COMBAT"
+                                    ],
+                       "matchKeywords":  [
+                                             "subterranean fortune",
+                                             "chuckwalla"
+                                         ]
+                   },
+                   {
+                       "id":  "hideonwall",
+                       "attributeName":  "Arcane Fortune",
+                       "shardName":  "Hideonwall Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Arcane Mobs",
+                       "sections":  [
+                                        "ALL",
+                                        "COMBAT"
+                                    ],
+                       "matchKeywords":  [
+                                             "arcane fortune",
+                                             "hideonwall"
+                                         ]
+                   },
+                   {
+                       "id":  "hideyho",
+                       "attributeName":  "Elusive Fortune",
+                       "shardName":  "Hideyho Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Elusive Mobs",
+                       "sections":  [
+                                        "ALL",
+                                        "COMBAT"
+                                    ],
+                       "matchKeywords":  [
+                                             "elusive fortune",
+                                             "hideyho"
+                                         ]
+                   },
+                   {
+                       "id":  "hivethief",
+                       "attributeName":  "Cubic Fortune",
+                       "shardName":  "Hivethief Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Cubic Mobs",
+                       "sections":  [
+                                        "ALL",
+                                        "COMBAT"
+                                    ],
+                       "matchKeywords":  [
+                                             "cubic fortune",
+                                             "hivethief"
+                                         ]
+                   },
+                   {
+                       "id":  "parakeet",
+                       "attributeName":  "Airborne Fortune",
+                       "shardName":  "Parakeet Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Airborne Mobs",
+                       "sections":  [
+                                        "ALL",
+                                        "COMBAT"
+                                    ],
+                       "matchKeywords":  [
+                                             "airborne fortune",
+                                             "parakeet"
+                                         ]
+                   },
+                   {
+                       "id":  "wiki_tiki",
+                       "attributeName":  "Construct Fortune",
+                       "shardName":  "Wiki Tiki Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Construct Mobs",
+                       "sections":  [
+                                        "ALL",
+                                        "COMBAT"
+                                    ],
+                       "matchKeywords":  [
+                                             "construct fortune",
+                                             "wiki tiki"
+                                         ]
+                   },
+                   {
+                       "id":  "hewver",
+                       "attributeName":  "Critter Fortune",
+                       "shardName":  "Hewver Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Critter Mobs",
+                       "sections":  [
+                                        "ALL",
+                                        "COMBAT"
+                                    ],
+                       "matchKeywords":  [
+                                             "critter fortune",
+                                             "hewver"
+                                         ]
+                   },
+                   {
+                       "id":  "hideonfloor",
+                       "attributeName":  "Woodland Fortune",
+                       "shardName":  "Hideonfloor Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Woodland Mobs",
+                       "sections":  [
+                                        "ALL",
+                                        "COMBAT"
+                                    ],
+                       "matchKeywords":  [
+                                             "woodland fortune",
+                                             "hideonfloor"
+                                         ]
+                   },
+                   {
+                       "id":  "silkbreeze",
+                       "attributeName":  "Forager\u0027s Fortune",
+                       "shardName":  "Silkbreeze Shard",
+                       "maxLevel":  10,
+                       "mfPerLevel":  0.5,
+                       "condition":  "Foraging Islands",
+                       "sections":  [
+                                        "ALL",
+                                        "COMBAT"
+                                    ],
+                       "matchKeywords":  [
+                                             "forager\u0027s fortune",
+                                             "foragers fortune",
+                                             "silkbreeze"
+                                         ]
+                   }
+               ],
+    "accessoryLines":  [
+                           {
+                               "id":  "four_leaf_clover",
+                               "name":  "Four-leaf Clover",
+                               "condition":  "Global",
+                               "sections":  [
+                                                "ALL",
+                                                "FISHING",
+                                                "FISHING_LAVA",
+                                                "FISHING_WATER",
+                                                "COMBAT",
+                                                "DIANA"
+                                            ],
+                               "tiers":  [
+                                             {
+                                                 "skyblockId":  "FOUR_LEAF_CLOVER",
+                                                 "name":  "Four-leaf Clover",
+                                                 "magicFind":  4.0
+                                             }
+                                         ]
+                           },
+                           {
+                               "id":  "pulse_line",
+                               "name":  "Pulse Accessory Line",
+                               "condition":  "Global",
+                               "sections":  [
+                                                "ALL",
+                                                "FISHING",
+                                                "FISHING_LAVA",
+                                                "FISHING_WATER",
+                                                "COMBAT",
+                                                "DIANA"
+                                            ],
+                               "tiers":  [
+                                             {
+                                                 "skyblockId":  "PULSE_RING",
+                                                 "name":  "Pulse Ring",
+                                                 "magicFind":  0.5
+                                             },
+                                             {
+                                                 "skyblockId":  "PULSE_ARTIFACT",
+                                                 "name":  "Pulse Artifact",
+                                                 "magicFind":  1.0
+                                             },
+                                             {
+                                                 "skyblockId":  "PULSE_RELIC",
+                                                 "name":  "Pulse Relic",
+                                                 "magicFind":  1.5
+                                             },
+                                             {
+                                                 "skyblockId":  "PULSE_HEIRLOOM",
+                                                 "name":  "Pulse Heirloom",
+                                                 "magicFind":  2.0
+                                             }
+                                         ]
+                           },
+                           {
+                               "id":  "anguish_line",
+                               "name":  "Anguish Accessory Line",
+                               "condition":  "Global",
+                               "sections":  [
+                                                "ALL",
+                                                "FISHING",
+                                                "FISHING_LAVA",
+                                                "FISHING_WATER",
+                                                "COMBAT",
+                                                "DIANA"
+                                            ],
+                               "tiers":  [
+                                             {
+                                                 "skyblockId":  "ANGUISH_TALISMAN",
+                                                 "name":  "Anguish Talisman",
+                                                 "magicFind":  0.5
+                                             },
+                                             {
+                                                 "skyblockId":  "ANGUISH_RING",
+                                                 "name":  "Anguish Ring",
+                                                 "magicFind":  1.0
+                                             },
+                                             {
+                                                 "skyblockId":  "ANGUISH_ARTIFACT",
+                                                 "name":  "Anguish Artifact",
+                                                 "magicFind":  1.5
+                                             }
+                                         ]
+                           },
+                           {
+                               "id":  "beastslayers_codex",
+                               "name":  "Beastslayer\u0027s Codex",
+                               "condition":  "Global",
+                               "sections":  [
+                                                "ALL",
+                                                "FISHING",
+                                                "FISHING_LAVA",
+                                                "FISHING_WATER",
+                                                "COMBAT",
+                                                "DIANA"
+                                            ],
+                               "tiers":  [
+                                             {
+                                                 "skyblockId":  "BEASTSLAYERS_CODEX",
+                                                 "name":  "Beastslayer\u0027s Codex",
+                                                 "magicFind":  1.0
+                                             }
+                                         ]
+                           },
+                           {
+                               "id":  "odgers_tooth_line",
+                               "name":  "Odger\u0027s Tooth Accessory",
+                               "condition":  "Magmatic Mobs",
+                               "sections":  [
+                                                "ALL",
+                                                "FISHING",
+                                                "FISHING_LAVA"
+                                            ],
+                               "tiers":  [
+                                             {
+                                                 "skyblockId":  "ODGERS_BRONZE_TOOTH",
+                                                 "name":  "Odger\u0027s Bronze Tooth",
+                                                 "magicFind":  1.0
+                                             },
+                                             {
+                                                 "skyblockId":  "ODGERS_SILVER_TOOTH",
+                                                 "name":  "Odger\u0027s Silver Tooth",
+                                                 "magicFind":  2.0
+                                             },
+                                             {
+                                                 "skyblockId":  "ODGERS_GOLD_TOOTH",
+                                                 "name":  "Odger\u0027s Gold Tooth",
+                                                 "magicFind":  3.0
+                                             },
+                                             {
+                                                 "skyblockId":  "ODGERS_DIAMOND_TOOTH",
+                                                 "name":  "Odger\u0027s Diamond Tooth",
+                                                 "magicFind":  4.0
+                                             }
+                                         ]
+                           },
+                           {
+                               "id":  "shark_tooth_line",
+                               "name":  "Shark Tooth Accessory",
+                               "condition":  "Sharks",
+                               "sections":  [
+                                                "ALL",
+                                                "FISHING",
+                                                "FISHING_WATER"
+                                            ],
+                               "tiers":  [
+                                             {
+                                                 "skyblockId":  "RAGGEDY_SHARK_TOOTH_NECKLACE",
+                                                 "name":  "Shark Tooth Talisman",
+                                                 "magicFind":  1.0
+                                             },
+                                             {
+                                                 "skyblockId":  "DULL_SHARK_TOOTH_NECKLACE",
+                                                 "name":  "Shark Tooth Ring",
+                                                 "magicFind":  2.0
+                                             },
+                                             {
+                                                 "skyblockId":  "HONED_SHARK_TOOTH_NECKLACE",
+                                                 "name":  "Shark Tooth Artifact",
+                                                 "magicFind":  3.0
+                                             },
+                                             {
+                                                 "skyblockId":  "SHARP_SHARK_TOOTH_NECKLACE",
+                                                 "name":  "Shark Tooth Relic",
+                                                 "magicFind":  4.0
+                                             },
+                                             {
+                                                 "skyblockId":  "RAZOR_SHARP_SHARK_TOOTH_NECKLACE",
+                                                 "name":  "Shark Tooth Heirloom",
+                                                 "magicFind":  5.0
+                                             }
+                                         ]
+                           },
+                           {
+                               "id":  "animal_grimoire_line",
+                               "name":  "PhD\u0027s Grimoire Line",
+                               "condition":  "Animal Mobs",
+                               "sections":  [
+                                                "ALL",
+                                                "COMBAT"
+                                            ],
+                               "tiers":  [
+                                             {
+                                                 "skyblockId":  "APPLICANT_STATEMENT",
+                                                 "name":  "Applicant\u0027s Statement",
+                                                 "magicFind":  1.0
+                                             },
+                                             {
+                                                 "skyblockId":  "STUDENT_STUDIES",
+                                                 "name":  "Student\u0027s Studies",
+                                                 "magicFind":  2.0
+                                             },
+                                             {
+                                                 "skyblockId":  "MASTER_THESIS",
+                                                 "name":  "Master\u0027s Thesis",
+                                                 "magicFind":  3.0
+                                             },
+                                             {
+                                                 "skyblockId":  "PHD_GRIMOIRE",
+                                                 "name":  "PhD\u0027s Grimoire",
+                                                 "magicFind":  4.0
+                                             }
+                                         ]
+                           }
+                       ],
+    "constants":  {
+                      "magicFindCap":  500,
+                      "lootingMaxLevel":  7,
+                      "lootingMfByLevel":  [
+                                               0.0,
+                                               2.5,
+                                               5.0,
+                                               7.5,
+                                               10.0,
+                                               15.0,
+                                               20.0,
+                                               25.0
+                                           ],
+                      "beaconMaxTier":  5,
+                      "beaconMfPerTier":  0.5,
+                      "beaconScorchedBonus":  0.5,
+                      "beaconMaxMf":  3.0,
+                      "boosterCookieMf":  10.0,
+                      "godPotionMf":  10.0,
+                      "centuryCakeMf":  1.0,
+                      "celestialMasonJarMf":  1.0,
+                      "extremelyRealShurikenMf":  5.0,
+                      "elizabethMaxLevel":  5,
+                      "divineGiftConsumableMax":  5,
+                      "dianasBookshelfMf":  1.0,
+                      "necronsLadderMf":  1.0,
+                      "petScoreMaxMf":  13.0,
+                      "combatMaxLevel":  60,
+                      "combatMaxMf":  20.0,
+                      "bobbinTimeMaxMf":  20.0,
+                      "magmaLordMfPerPiece":  2.5,
+                      "habaneroTacticsMaxMf":  20.0,
+                      "wolfFurMixinMf":  5.0
+                  },
+    "defaultSkullTextures":  {
+                                 "shard_silkbreeze":  "ewogICJ0aW1lc3RhbXAiIDogMTc4NDIxNTk4ODQ1MywKICAicHJvZmlsZUlkIiA6ICIxMTM0OTAxMTU3ZTE0Yzg0OTE1YTNjMGY3M2RmYzM0NSIsCiAgInByb2ZpbGVOYW1lIiA6ICJab2xlZWV5IiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzI2MzBjMzE3MWM0MDI4NTQ0ZmY5NzliYTg3ZmEwMzEwMmFhY2JjMWU5MTdhY2U5OTg0ZDhlZTUxYTliYmQ1YmEiLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ==",
+                                 "pet_griffin":  "ewogICJ0aW1lc3RhbXAiIDogMTU5OTgxMDM3NTkzMywKICAicHJvZmlsZUlkIiA6ICI5YzQ5YjU0YjFjZjU0NjZjYjRhNzA4M2JmZGQ4MDIxNSIsCiAgInByb2ZpbGVOYW1lIiA6ICI5U0kiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvNGMyN2UzY2I1MmE2NDk2OGU2MGM4NjFlZjFhYjg0ZTBhMGNiNWYwN2JlMTAzYWM3OGRhNjc3NjE3MzFmMDBjOCIKICAgIH0KICB9Cn0=",
+                                 "pet_baby_yeti":  "ewogICJ0aW1lc3RhbXAiIDogMTU5NTM1NjY0MjQwNSwKICAicHJvZmlsZUlkIiA6ICI3NTJkODM0NDViMDA0OTIwODMwYTE4MGVhNTVmMzNhMiIsCiAgInByb2ZpbGVOYW1lIiA6ICJMaWxZZXRpIiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlL2VmOWY2YTU3ZDhmNjg2ZmVkZDUxODVkMTc4NTUwOTEzZjQ4ZjkxYjU3YzkxNjJkNzBkMzY4YjFmZDlmZTJiNTIiCiAgICB9CiAgfQp9",
+                                 "shard_hideonwall":  "ewogICJ0aW1lc3RhbXAiIDogMTc4MjgzMjk3MDI4NiwKICAicHJvZmlsZUlkIiA6ICIxMTM0OTAxMTU3ZTE0Yzg0OTE1YTNjMGY3M2RmYzM0NSIsCiAgInByb2ZpbGVOYW1lIiA6ICJab2xlZWV5IiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzY4MmY2NTBmY2YxNjU3YjU1MTUyMTRiMDk3MzE0NGVmOTgwOWM4OWJjNjhmNTRhNzZiOWEyZjg5MzFmMGYxNzYiLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ==",
+                                 "shard_giant_water_bug":  "ewogICJ0aW1lc3RhbXAiIDogMTc4NDIxNjQ1OTQ0MCwKICAicHJvZmlsZUlkIiA6ICI0OThjYTc2ZGYwODM0NzhmOGY0NjdjOGY1OTQwMjk1MiIsCiAgInByb2ZpbGVOYW1lIiA6ICJHdWx0cm8iLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOTEwNDRjODAzOTI0N2IxNDIxMDgxYmM1ZjBkZDE1Y2M1Y2NhNjZmYzI1NWNiY2IxOWQyZjI1N2U1OWU5MzgwYSIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "shard_black_widow":  "ewogICJ0aW1lc3RhbXAiIDogMTc4NDIxNjQ2MTcwOCwKICAicHJvZmlsZUlkIiA6ICI0ZmNlNWJhYjJmMjI0MTdjYTk1YWVlYzA4OTRhMTY3OSIsCiAgInByb2ZpbGVOYW1lIiA6ICJWYWF0d2FzdGFibGV0IiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlL2JhMDZiMGY0OTExZGNlYTEzN2ZiOGI0ZTRkYTJlMmFjMThlMzlhZTdiNzQ2NWMyYWNiNGQ2MDhjYjY0ODAzNDciLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ==",
+                                 "shard_hivethief":  "ewogICJ0aW1lc3RhbXAiIDogMTc4NDEyNjM3MjM3NCwKICAicHJvZmlsZUlkIiA6ICJjOWZkZjFiMThhZGI0MGE3OTQwMzMyMTg3NThhZDJkMCIsCiAgInByb2ZpbGVOYW1lIiA6ICJfc3BhY2VfODAiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvNjBjN2FhZTIxZWY4ODA3ZjY5YTdlYzhlMjk0NWU2MmVhZTI0OTY5MmJiYmU5M2IzM2M4ZGFlMTUwMGI5Mzg1NyIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "pet_megalodon":  "eyJ0aW1lc3RhbXAiOjE1MzQxMTI1MjMxNzgsInByb2ZpbGVJZCI6IjVjZjYyNWJhOGY4ZTQwNjliY2ZlYWY1ZmJiMzVhM2Y0IiwicHJvZmlsZU5hbWUiOiJMZWZ0U2hhcmsiLCJzaWduYXR1cmVSZXF1aXJlZCI6dHJ1ZSwidGV4dHVyZXMiOnsiU0tJTiI6eyJ1cmwiOiJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlL2E5NGFlNDMzYjMwMWM3ZmI3YzY4Y2JhNjI1YjBiZDM2YjBiMTQxOTBmMjBlMzRhN2M4ZWUwZDlkZTA2ZDUzYjkifX19",
+                                 "shard_hideyho":  "ewogICJ0aW1lc3RhbXAiIDogMTc4MjgzMjk3MDkzNywKICAicHJvZmlsZUlkIiA6ICJmZDIwMGYwMDE4OTI0NzgxODI5OWIzZjE5Yzc4Y2E3MSIsCiAgInByb2ZpbGVOYW1lIiA6ICJ0dXNnIiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzM1MDRmMWYyMzI3YTUxMTBlNjQzYmI4NjY3MDgyNTEyODE1ZmE0MzRhMjllZDM3ZjRjYTgzYmIxNmQyZGI1MzMiLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ==",
+                                 "shard_billygoat":  "ewogICJ0aW1lc3RhbXAiIDogMTc4MjIzNDA0NjYzMCwKICAicHJvZmlsZUlkIiA6ICJiOWIzY2RlZmIyZmQ0YWY1ODQxMGViZWZjY2ZmYTBhYiIsCiAgInByb2ZpbGVOYW1lIiA6ICJpbnRlcnNlY2F0byIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9mMTk3OGIwZTc3YjJhNjZlNGE5NDIwZGRmMWZjMzkxMTM4MWVjN2IyY2Q5NjAwNzQ1NDVmNDkyNmE5ZDUwZGZiIiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0=",
+                                 "shard_wild_hog":  "ewogICJ0aW1lc3RhbXAiIDogMTc4NDEyNjYyMzkxMCwKICAicHJvZmlsZUlkIiA6ICJlOThhZTBlMTI5MDg0ZDA5OTk0MTg4N2Q2YTk0ZTI2NCIsCiAgInByb2ZpbGVOYW1lIiA6ICJTZXh5SGF1c2VNYXN0ZXIiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOTExM2FkNjJiODJmNzg4MzZiYTczN2YzYTBmYWM1MGIzNDUzNDk3YjJkOWQ1ZDA5Y2I0NjVkMzBjMmM3NzQxOCIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "shard_hewver":  "ewogICJ0aW1lc3RhbXAiIDogMTc4NDEyNjM3MDU4NCwKICAicHJvZmlsZUlkIiA6ICI1OGZmZWI5NTMxNGQ0ODcwYTQwYjVjYjQyZDRlYTU5OCIsCiAgInByb2ZpbGVOYW1lIiA6ICJTa2luREJuZXQiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYTNhMDM0ZTdlZDI2OWZiNGI3ZDNjZDg2NjJjZDk5N2JlODQ2MDVlMDI5YjllNzBjMTg0YjdlNTk3ZWI0MWIzNiIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "shard_giant_isopod":  "ewogICJ0aW1lc3RhbXAiIDogMTc4MzYxNDI3ODk3MSwKICAicHJvZmlsZUlkIiA6ICI3Mjc2ZThmYzVkNjE0ODNjYmMwN2IxYjIzNjI3MDA4ZSIsCiAgInByb2ZpbGVOYW1lIiA6ICJXYWJvV2ViaSIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS8zZmNiMjAzYjAyOWFhYzQ5NTg0MDdkYWY0MDcyYTAxYTM1MzEwNTE2MjM3M2NlN2U1NTljNjY5ZDc4MzI1YmNiIiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0=",
+                                 "shard_wiki_tiki":  "ewogICJ0aW1lc3RhbXAiIDogMTczOTYzMjQ0MDEyOCwKICAicHJvZmlsZUlkIiA6ICJjNmViMzdjNmE4YjM0MDI3OGJjN2FmZGE3ZjMxOWJmMyIsCiAgInByb2ZpbGVOYW1lIiA6ICJFbFJleUNhbGFiYXphbCIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9mM2M4MDJlNTgwYmZlZmMxOGM0YWY5NGNjZWI4Mjk2OGI1YjRhZWFiMGQ4MzIzNDZhNjMzYTc0NzNhNDFkZmFjIiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0=",
+                                 "shard_hideonfloor":  "ewogICJ0aW1lc3RhbXAiIDogMTc4MjgzMjk3MDQ0OCwKICAicHJvZmlsZUlkIiA6ICJlNzM4MTYzZTYwM2M0MTFkOTg4MzNiYzkyZTI4Y2IyYSIsCiAgInByb2ZpbGVOYW1lIiA6ICJYZW5va3JhdGVzUml0dmEiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvNjVkYjBhNmQwY2JkNzg4ZjhmNzMzMmE2NjBkODg5Y2NmODhlMmEwM2Y1MDhkM2Y5MGQ5MzUzOTE5NTY5NjBiMCIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "pet_mole":  "ewogICJ0aW1lc3RhbXAiIDogMTcwNzg1NDE4MzUyNiwKICAicHJvZmlsZUlkIiA6ICIxMTM1Njg1ZTk3ZGE0ZjYyYTliNDQ3MzA0NGFiZjQ0MSIsCiAgInByb2ZpbGVOYW1lIiA6ICJNYXJpb1dsZXMiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvNzI3YmFhYWZjMDk5NzhkNGJkYTczZTE2YWZkZGU4NWVjMTNiMGY5NWFkOTg5NTI0YzVmY2FhNzE3Y2YwNmI0YSIKICAgIH0KICB9Cn0=",
+                                 "shard_chuckwalla":  "ewogICJ0aW1lc3RhbXAiIDogMTc4MjIzNDA2MDY1OCwKICAicHJvZmlsZUlkIiA6ICIzZDU1OGQ3Y2NmZjk0ODdkYWE1MzhkMjM4NGE3OWFkZCIsCiAgInByb2ZpbGVOYW1lIiA6ICJDcnlwdGljTG9zZXIxMyIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9mYzYzY2QwZDQ4MDk3MWE3YmVhZTVmZDUwM2U1ZDUxNjU4Y2Q5MDYzMzA4NDNjYmFkOTIwMThmNWI5OGI0ZmU1IiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0=",
+                                 "shard_minotaur":  "ewogICJ0aW1lc3RhbXAiIDogMTc2MTE2NTQ2NjA4OSwKICAicHJvZmlsZUlkIiA6ICJkZGRhNjc4ZmYyN2M0NjFhOWUyMjRiMTU1NjI4NDZmYiIsCiAgInByb2ZpbGVOYW1lIiA6ICJSeWxlZTc1NDMiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvZDY4YWY5NmNhNDA4YWJjZjg0OTNlMTY1ZWVhODNlMmU5MzhkZDhlYWUwNmUyOWRkNjVhYmJkMjE1NDJlMmJhYSIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "shard_cinderbat":  "ewogICJ0aW1lc3RhbXAiIDogMTYwMTczNzYzMTQxOSwKICAicHJvZmlsZUlkIiA6ICJjMWE3ZjlkZjgyYTU0NjZmOGQ2YjdkYTk3OTA4NGY0OSIsCiAgInByb2ZpbGVOYW1lIiA6ICJuZWFnZXIiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvZTM4MDk1MTU0Zjg1MjliNjExNDU4MTI3NDZmODkzOWIwMDk3YTQ4YTViYjMyOGZhMzk2ODIxYmI0ODY1NjBjNiIKICAgIH0KICB9Cn0=",
+                                 "consumable_century_cake":  "ewogICJ0aW1lc3RhbXAiIDogMTcxOTQ1NjkxMjk0OCwKICAicHJvZmlsZUlkIiA6ICI1ZjU5NmViY2JlOTQ0NmQxYmI0M2JlNGYzZjRiOGJlNSIsCiAgInByb2ZpbGVOYW1lIiA6ICJUZWlsMHNzIiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzY0NTkyNzQ2Y2MzNTY3MmVlMjliYjNhMTUzZDc0ZjdhNWQwZTVmZTg2MTI3MjlhMzRmYWQyNTJmZTc5MDQyODMiLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ==",
+                                 "acc_animal_grimoire_line":  "ewogICJ0aW1lc3RhbXAiIDogMTc0NTAxNDcwNTU0MiwKICAicHJvZmlsZUlkIiA6ICJmZDFhYjdjNTYwMTM0YzQ1YTA2YWZjZWY1OGViZDVkNCIsCiAgInByb2ZpbGVOYW1lIiA6ICJDbGF1MTA3IiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzg0NDJjZTc4MDk1ZTgwNDc2ZDE1ZWUzYzdjMGI2MzFmN2Y3MzRmYTJkMDU5MmNhMWU2YmY4ZWRiODkzMDE0M2MiLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ==",
+                                 "consumable_god_pot":  "ewogICJ0aW1lc3RhbXAiIDogMTYxODg1NzI1NzU4NywKICAicHJvZmlsZUlkIiA6ICI0ZjU2ZTg2ODk2OGU0ZWEwYmNjM2M2NzRlNzQ3ODdjOCIsCiAgInByb2ZpbGVOYW1lIiA6ICJDVUNGTDE1IiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzYwMjI2ZDRjMWQzMGZiZWJlY2FlOTM5ZGE5MDA2MDNlNGNkMGZlZDg1OTJhMWJiM2UxMWY5YWM5MjM5MWE0NWEiLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ==",
+                                 "consumable_celestial_jar":  "ewogICJ0aW1lc3RhbXAiIDogMTc3MjE1OTE4NjcwNywKICAicHJvZmlsZUlkIiA6ICJhODc1ZTI3NjZjOTc0N2Y5OTM3YzBmMzNhMWQ3N2JmMCIsCiAgInByb2ZpbGVOYW1lIiA6ICJzcGlmZnRvcGlhMTAiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvNWUzODY0Nzk1Y2MwYzk0N2Q0M2E1Y2ZkMTlkZjI0YzA4YTA3ZWQ3ZmRhZTFhOWY5YWRhOTlkMmY4NjQ1NGEwOCIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "diana_crown_avarice":  "ewogICJ0aW1lc3RhbXAiIDogMTcyMDA1MjUyODE3MiwKICAicHJvZmlsZUlkIiA6ICI3NzkyNjJjYzRhZjc0NGU1OWJlYTEwNWEyOGExMWM1MSIsCiAgInByb2ZpbGVOYW1lIiA6ICJMaWFuYW5Qcm9NYXgiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOWI2MGQ2ZjY1NTc1MjBjMGNiMGRmYzBhMTE5M2YyM2EyZjI5ZGU1MmMxOGRiYjc0NmU0YTFhOTlmMThkYzYxYyIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "acc_anguish_line":  "ewogICJ0aW1lc3RhbXAiIDogMTc1MTU4MDI4Nzg3OCwKICAicHJvZmlsZUlkIiA6ICI3ZGY4NmY1MWFjZmI0MjQzYTkzNDQ1OTAyZDEzYTc0MSIsCiAgInByb2ZpbGVOYW1lIiA6ICJNclJpcHRpZGUiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvMjE1ZTIyNjk4MDcxYmM3NGJkZmRlMjVmNjFkOGY2OTAyOGMwZTdiOGVkODIzNjZjMjg3MzE1ZTU2YTIzM2VmYyIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "acc_shark_tooth_line":  "ewogICJ0aW1lc3RhbXAiIDogMTU5ODI1Mjg5ODE0MCwKICAicHJvZmlsZUlkIiA6ICI1NjY3NWIyMjMyZjA0ZWUwODkxNzllOWM5MjA2Y2ZlOCIsCiAgInByb2ZpbGVOYW1lIiA6ICJUaGVJbmRyYSIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS83NzkyNjc2NjY0YWM3MTE0ODg2NDFmNzJiMjU5NjE4MzU2MTNkYTlmZmQ0M2VhM2JkZDE2M2NiMzY1MzQzYTYiCiAgICB9CiAgfQp9",
+                                 "acc_odgers_tooth_line":  "ewogICJ0aW1lc3RhbXAiIDogMTY0Mzg4NjI2NDEzNywKICAicHJvZmlsZUlkIiA6ICIyM2YxYTU5ZjQ2OWI0M2RkYmRiNTM3YmZlYzEwNDcxZiIsCiAgInByb2ZpbGVOYW1lIiA6ICIyODA3IiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlL2EyNjgwYTI4OTYyZTlhZDJkNDg3MmQwNmZiYTJjYzYwODI0ZmJiMmQwODI0ZTQyZDk1ODU3NWI3NTYzODg0YWEiCiAgICB9CiAgfQp9",
+                                 "armor_magma_lord":  "ewogICJ0aW1lc3RhbXAiIDogMTY0MzYwNTU1MjE0NywKICAicHJvZmlsZUlkIiA6ICJjNTZlMjI0MmNiZWY0MWE2ODdlMzI2MGRjMGNmOTM2MSIsCiAgInByb2ZpbGVOYW1lIiA6ICJMSlI3MzEwMCIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS83N2Q5MWJhYzQ3NTVkYmM5NjhhZGQ3NWU2ZWMzOTc5YTc0ZGEzMGJjYjRkMjU1NmUzNWE0NjM1NzE4YWU3MzkwIiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0=",
+                                 "consumable_wolf_fur_mixin":  "eyJ0aW1lc3RhbXAiOjE1MTc0MTU2OTU5NzksInByb2ZpbGVJZCI6IjdkYTJhYjNhOTNjYTQ4ZWU4MzA0OGFmYzNiODBlNjhlIiwicHJvZmlsZU5hbWUiOiJHb2xkYXBmZWwiLCJzaWduYXR1cmVSZXF1aXJlZCI6dHJ1ZSwidGV4dHVyZXMiOnsiU0tJTiI6eyJ1cmwiOiJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzU5NTIzMTE0NzE4OWFjNGI5ZjUzNDg3Y2UzNWJhMDIwNWJmMzc3ZjM5ODZjMGU1Y2ViOTQyZTc3ZjFjMzljYyJ9fX0=",
+                                 "pet_item_four_eyed_fish":  "ewogICJ0aW1lc3RhbXAiIDogMTY4MDIxNzQ3ODIwMSwKICAicHJvZmlsZUlkIiA6ICJhNWVmNzE3YWI0MjA0MTQ4ODlhOTI5ZDA5OTA0MzcwMyIsCiAgInByb2ZpbGVOYW1lIiA6ICJkZXBsZXRpbmciLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvMTliOWY0M2I1MWJkNDViZWRmMDllNDU4MmQ3NjJkMjZjMDMxODQ3ZmM4ZjMwZDI1MzA1NzkyYzU3NDE4MWQzZiIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
+                                 "acc_pulse_line":  "ewogICJ0aW1lc3RhbXAiIDogMTY0MTA5ODY0NTEyOCwKICAicHJvZmlsZUlkIiA6ICIwMGZiNTRiOWI4NDA0YTA0YTViMmJhMzBlYzBlYTAxMiIsCiAgInByb2ZpbGVOYW1lIiA6ICJrbGxveWQ3MCIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9lNWViZjZmMTQzMDFkM2ViZDE0NTMzNTg3ZDJhMmQ0ODIzNDQzM2IxN2M5ZDJmMTM5MzRiN2NhYjQ1OGVlMjY3IiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0="
+                             },
+    "dataVersion":  1
 }

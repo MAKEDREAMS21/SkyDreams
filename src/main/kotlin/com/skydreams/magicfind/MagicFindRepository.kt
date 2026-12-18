@@ -70,11 +70,13 @@ data class MagicFindConstants(
 
 @Serializable
 data class MagicFindRepoData(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 2,
+    val dataVersion: Int = 1,
     val skyblockPatch: String = "0.27.3",
     val shards: List<ShardDef> = emptyList(),
     val accessoryLines: List<AccessoryLineDef> = emptyList(),
     val constants: MagicFindConstants = MagicFindConstants(),
+    val defaultSkullTextures: Map<String, String> = emptyMap(),
 )
 
 object MagicFindRepository {
@@ -162,12 +164,15 @@ object MagicFindRepository {
                 val response = client.send(request, HttpResponse.BodyHandlers.ofString())
                 if (response.statusCode() == 200) {
                     val parsed = json.decodeFromString<MagicFindRepoData>(response.body())
-                    if (parsed.shards.isNotEmpty() && parsed.schemaVersion >= current.schemaVersion) {
+                    if (parsed.shards.isNotEmpty() &&
+                        parsed.schemaVersion == current.schemaVersion &&
+                        parsed.dataVersion > current.dataVersion
+                    ) {
                         current = parsed
-                        sourceLabel = "GitHub Live (${parsed.skyblockPatch})"
+                        sourceLabel = "GitHub Live (${parsed.skyblockPatch} r${parsed.dataVersion})"
                         Files.createDirectories(cachePath.parent)
                         Files.writeString(cachePath, response.body())
-                        SkydreamsMod.logger.info("Synced SkyDreams Magic Find data (patch {}).", parsed.skyblockPatch)
+                        SkydreamsMod.logger.info("Synced SkyDreams Magic Find data (patch {} r{}).", parsed.skyblockPatch, parsed.dataVersion)
                     }
                 }
             } catch (e: Exception) {

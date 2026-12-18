@@ -2,6 +2,29 @@
 
 All notable changes to **SkyDreams** will be documented in this file.
 
+## [0.3.0-beta.1] - 2026-12-18
+### Added
+- **Modern & Classic UI Themes:**
+  - Added a **Modern** 2-column card grid (with real item icons, progress bars, section progress bar, hover tooltips, and `+ Global / Only <Tab>` toggle) alongside the **Classic** list view, switchable in **Settings**.
+  - Styled the header with a gradient **`✦ SkyDreams`** title, themed sidebar colors (**Tracking** Purple, **Magic Find** Blue, **Fishing** Cyan, **Lava** Red, **Water** Blue, **Combat** Red, **Diana** Green, **Upgrades** Gold), color-coded filter pills, and colored summary counters (`✓`, `▲`, `✕`).
+  - Added frame-rate-independent smooth scrolling and a draggable scrollbar.
+- **Upgrades Tab (Normal & Ironman Modes):**
+  - Added a top-level **Upgrades** tab listing missing/upgradeable Magic Find sources sorted cheapest to highest (**Best Coins / ✯** or **Cheapest Total**), with live on-demand Hypixel Bazaar + Lowest BIN prices (fetched only when opening the tab, cached 10 minutes — zero background polling).
+  - Added **Ironman Mode** in **Settings ➜ Upgrades Mode**, hiding BZ/AH coin prices and showing an Ironman Upgrade Roadmap sorted by highest `+✯` gain with grind/craft/NPC/Bits sources.
+- **Safe 1-Click Bazaar & Auction House Search:**
+  - Left-clicking missing/upgradeable items runs one vanilla `/bz` or `/ahs` search command (copying exact remaining shard counts to clipboard for Attribute Shards) — strictly 1 human click = 1 vanilla command.
+- **First-Time Interactive Setup Guide:**
+  - Added an automatic onboarding checklist when first opening `/sd` that live-checks off `/stats ➜ Magic Find ➜ Flat Bonuses`, `/am`, `/ab`, `/pets`, and optional Island Beacon scans, reopenable anytime from **Settings ➜ Setup Guide**.
+- **Real SkyBlock Item & Skull Icons:**
+  - Pre-loaded 31 official Hypixel SkyBlock base64 player-head textures in `data/magic_find.json` (`schemaVersion: 2`) and added safe client-verified `hypixel_skyblock:item/...` model support for Shriveled Bracelet, Golden Fleece, Four-leaf Clover, Beastslayer's Codex, Divine Gift, Extremely Real Shuriken, rods, and weapons.
+
+### Improved & Fixed
+- Fixed `/pets` multi-page scanning (`(1/4) Pets` titles), **Shark Tooth Necklace** detection, and **Island Beacon** detection via both `/stats ➜ Magic Find ➜ Flat Bonuses` and live `Power Remaining` fuel timer.
+- Fixed false positive on **Four-leaf Clover** by tightening Accessory Bag title matching and rejecting preview tooltips.
+- Fixed **Crown of Avarice** `Collected Coins` scaling (`+1 ✯` per coin digit up to 1B = `+10 ✯`) and hid **Sword of Revelations** when **Daedalus Blade** is already owned.
+- Removed Sorrow Armor from the checklist for now and fixed **Habanero Tactics** icon (Enchanted Book) and **Reset Cached Scans** button click handling.
+- Added `schemaVersion` + `dataVersion` guards so remote GitHub `magic_find.json` sync never downgrades newer local builds.
+
 ## [0.2.0-alpha.2] - 2026-12-14
 ### Added
 - **Magic Find Checklist (`0.27.3` Rework):**

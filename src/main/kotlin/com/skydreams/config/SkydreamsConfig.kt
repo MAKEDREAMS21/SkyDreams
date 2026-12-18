@@ -8,11 +8,18 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 @Serializable
+enum class UiStyle(val label: String) {
+    CLASSIC("Classic"),
+    MODERN("Modern"),
+}
+
+@Serializable
 data class ConfigData(
     var enabled: Boolean = true,
-    var showLocationHud: Boolean = true,
-    var hudX: Int = 8,
-    var hudY: Int = 8,
+    var uiStyle: UiStyle = UiStyle.MODERN,
+    var showGlobalInSubTabs: Boolean = true,
+    var ironmanMode: Boolean = false,
+    var completedSetupTutorial: Boolean = false,
 )
 
 object SkydreamsConfig {
