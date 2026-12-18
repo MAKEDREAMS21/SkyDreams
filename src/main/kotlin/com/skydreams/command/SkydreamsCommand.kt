@@ -1,6 +1,7 @@
 package com.skydreams.command
 
 import com.mojang.brigadier.CommandDispatcher
+import com.skydreams.ui.OverlayPositionScreen
 import com.skydreams.ui.SkydreamsScreen
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands
@@ -24,14 +25,24 @@ object SkydreamsCommand {
         }
     }
 
+    fun openDeferred(screen: Screen) {
+        pendingScreen = screen
+    }
+
     private fun register(dispatcher: CommandDispatcher<FabricClientCommandSource>, rootName: String) {
         dispatcher.register(
             ClientCommands.literal(rootName)
                 .executes {
-                    // Defer opening until the next client tick so ChatScreen closing doesn't immediately dismiss our UI.
-                    pendingScreen = SkydreamsScreen()
+                    openDeferred(SkydreamsScreen())
                     1
-                },
+                }
+                .then(
+                    ClientCommands.literal("gui")
+                        .executes {
+                            openDeferred(OverlayPositionScreen(parent = null))
+                            1
+                        },
+                ),
         )
     }
 }

@@ -19,7 +19,9 @@ import kotlin.math.max
 enum class TrackingSection(val id: String, val label: String, val breadcrumb: String, val accentColor: Int) {
     ALL("ALL", "Tracking", "Tracking › All Sources (0.27.3)", 0xFFB87BFF.toInt()),
     DIANA("DIANA", "Diana", "Tracking › Diana", 0xFF55FF7F.toInt()),
-    FISHING("FISHING", "Fishing", "Tracking › Fishing", 0xFF55FFFF.toInt()),
+    FISHING("FISHING", "Fishing", "Tracking › Fishing (All)", 0xFF55FFFF.toInt()),
+    FISHING_LAVA("FISHING_LAVA", "Lava", "Tracking › Fishing › Lava", 0xFFFF5555.toInt()),
+    FISHING_WATER("FISHING_WATER", "Water", "Tracking › Fishing › Water", 0xFF5599FF.toInt()),
     COMBAT("COMBAT", "Combat", "Tracking › Combat", 0xFFFF5555.toInt()),
     MINING("MINING", "Mining", "Tracking › Mining", 0xFFFFD155.toInt()),
     FORAGING("FORAGING", "Foraging", "Tracking › Foraging", 0xFF55DD77.toInt()),
@@ -131,7 +133,7 @@ object TrackingCatalog {
         if (section in setOf(TrackingSection.ALL, TrackingSection.DIANA)) {
             entries += buildGoldenFleeceEntry(profile)
         }
-        if (section in setOf(TrackingSection.ALL, TrackingSection.FISHING)) {
+        if (section in setOf(TrackingSection.ALL, TrackingSection.FISHING, TrackingSection.FISHING_LAVA, TrackingSection.FISHING_WATER)) {
             entries += buildBobbinTimeEntry(live)
         }
 
@@ -140,7 +142,7 @@ object TrackingCatalog {
         entries += buildBeastslayersCodexEntry(profile)
 
         // ─── PETS (Mythic Baby Yeti & Mythic Griffin) ────────────────────────────
-        if (section in setOf(TrackingSection.ALL, TrackingSection.FISHING)) {
+        if (section in setOf(TrackingSection.ALL, TrackingSection.FISHING, TrackingSection.FISHING_WATER)) {
             entries += buildMythicPetEntry(
                 id = "tracking_pet_baby_yeti",
                 displayName = "Baby Yeti Pet (Mythic)",
@@ -191,7 +193,7 @@ object TrackingCatalog {
         if (section in setOf(TrackingSection.ALL, TrackingSection.MINING)) {
             entries += buildScathaInABottleEntry(profile)
         }
-        if (section in setOf(TrackingSection.ALL, TrackingSection.FISHING)) {
+        if (section in setOf(TrackingSection.ALL, TrackingSection.FISHING, TrackingSection.FISHING_WATER)) {
             entries += buildBlizzardMixinEntry(profile)
         }
 

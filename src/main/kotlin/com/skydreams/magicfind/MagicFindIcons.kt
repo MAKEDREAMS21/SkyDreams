@@ -28,6 +28,8 @@ object MagicFindIcons {
 
     fun capture(key: String, stack: ItemStack) {
         if (stack.isEmpty) return
+        // Never let a menu button (like Paper / Glass Pane) overwrite a shard's real player-head skull!
+        if (key.startsWith("shard_") && !stack.`is`(Items.PLAYER_HEAD)) return
         val copy = stack.copy()
         copy.count = 1
         runtimeCache[key] = copy

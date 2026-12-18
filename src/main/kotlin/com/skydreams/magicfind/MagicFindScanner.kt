@@ -345,6 +345,10 @@ object MagicFindScanner {
 
     private fun isTrackedMenuTitle(title: String): Boolean {
         val lower = title.lowercase()
+        // Never scan Bazaar / Auction House / Shop menus (e.g. "Bazaar -> Shards" contains Paper buttons!)
+        if ("bazaar" in lower || "auction" in lower || "manage orders" in lower || "confirm" in lower) {
+            return false
+        }
         return ("magic find" in lower && ("flat bonuses" in lower || "bonuses" in lower || "breakdown" in lower)) ||
             ("tracking" in lower && ("flat bonuses" in lower || "bonuses" in lower || "breakdown" in lower)) ||
             isAccessoryBagTitle(lower) ||

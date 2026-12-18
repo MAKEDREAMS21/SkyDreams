@@ -18,6 +18,8 @@
                                         "ALL",
                                         "DIANA",
                                         "FISHING",
+                                        "FISHING_LAVA",
+                                        "FISHING_WATER",
                                         "COMBAT",
                                         "MINING",
                                         "FORAGING"
@@ -44,6 +46,8 @@
                                         "ALL",
                                         "DIANA",
                                         "FISHING",
+                                        "FISHING_LAVA",
+                                        "FISHING_WATER",
                                         "COMBAT",
                                         "MINING",
                                         "FORAGING"
@@ -70,6 +74,8 @@
                                         "ALL",
                                         "DIANA",
                                         "FISHING",
+                                        "FISHING_LAVA",
+                                        "FISHING_WATER",
                                         "COMBAT",
                                         "MINING",
                                         "FORAGING"
@@ -113,10 +119,11 @@
                        "isGlobal":  false,
                        "isMultiplier":  false,
                        "multiplierPercentPerLevel":  0,
-                       "condition":  "Fishing Islands",
+                       "condition":  "Fishing Islands (Bayou / Jerry\u0027s Workshop)",
                        "sections":  [
                                         "ALL",
-                                        "FISHING"
+                                        "FISHING",
+                                        "FISHING_WATER"
                                     ],
                        "matchKeywords":  [
                                              "underwater tracker",
@@ -138,7 +145,8 @@
                        "condition":  "Exploding Lily Pads",
                        "sections":  [
                                         "ALL",
-                                        "FISHING"
+                                        "FISHING",
+                                        "FISHING_WATER"
                                     ],
                        "matchKeywords":  [
                                              "lily tracker",
@@ -160,7 +168,8 @@
                        "condition":  "Yeti (Jerry\u0027s Workshop)",
                        "sections":  [
                                         "ALL",
-                                        "FISHING"
+                                        "FISHING",
+                                        "FISHING_WATER"
                                     ],
                        "matchKeywords":  [
                                              "yeti tracker",
@@ -182,7 +191,8 @@
                        "condition":  "Wiki Tiki (Backwater Bayou)",
                        "sections":  [
                                         "ALL",
-                                        "FISHING"
+                                        "FISHING",
+                                        "FISHING_WATER"
                                     ],
                        "matchKeywords":  [
                                              "tiki tracker",
@@ -204,7 +214,8 @@
                        "condition":  "Titanoboa (Backwater Bayou)",
                        "sections":  [
                                         "ALL",
-                                        "FISHING"
+                                        "FISHING",
+                                        "FISHING_WATER"
                                     ],
                        "matchKeywords":  [
                                              "titanoboa tracker",
@@ -223,10 +234,12 @@
                        "isGlobal":  false,
                        "isMultiplier":  false,
                        "multiplierPercentPerLevel":  0,
-                       "condition":  "Combat Islands",
+                       "condition":  "Combat Islands (incl. Crimson Isle Lava)",
                        "sections":  [
                                         "ALL",
-                                        "COMBAT"
+                                        "COMBAT",
+                                        "FISHING",
+                                        "FISHING_LAVA"
                                     ],
                        "matchKeywords":  [
                                              "battle tracker",

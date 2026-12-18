@@ -2,6 +2,32 @@
 
 All notable changes to **SkyDreams** will be documented in this file.
 
+## [0.4.0-beta.1] - 2026-12-18
+### Added
+- **Steam-Style `Social` Overlay (Friends, Favorites, Guild, Groups & Live Chat):**
+  - Automatically opens a clean split-pane **Social** UI when running `/fl`, `/friends`, `/f list`, `/g list`, `/g online`, `/guild list`, or `/guild online` (toggleable in **Settings ➜ Social**).
+  - Displays real Mojang player heads, live online/away/offline status dots, accurate Hypixel rank colors (`VIP`, `MVP`, `[MVP++]`, Non) + cross-matched `[RANK]` tags, exact Hypixel `Last seen X ago` offline times & compact `Friends X` durations directly from `/fl` hover tooltips, and passive SkyBlock level capture from chat.
+  - Added a safe, rate-limited **`Load All (1/N)`** `/fl` page loader (1.35s spacing between pages, with a **`Stop`** toggle) so you can load your full friends list safely with zero spam.
+  - Added **★ Favorites**, **Custom Groups** (e.g., *Lava Fishing*), 4 sorting modes (`Online First`, `A–Z`, `Offline: Recent`, `Offline: Oldest`), `Online Only` filter, and a floating right-click Steam context menu (`Message`, `Party Invite`, `Visit Island`, `Profile (/pv)`, `★ Favorite`, `+ / ✓ Group`, and 2-click confirm `Remove Friend`).
+  - Added **Persistent Open DM Tabs** along the top of the right-hand DM pane (`[ ● Name × ]`) that stay open across `/sd` reopens until you close them, plus **Persistent Local DM History** (`config/skydreams_dm_history.json`, last 100 messages per friend) with a 2-click **`Clear DM History`** button in Settings.
+  - Added crisp red unread counter badges (`1`–`9+`) on the **Social** sidebar entry, top-right corners of **★ Favorites**, **Friends**, and **Guild** tabs, and every friend row.
+  - Added dynamic **Guild `@mention` / Username Pings** (automatically detects the logged-in player's username for anyone using the mod) with warm gold chat bubble highlights, Guild tab badge counters, and gold **`GUILD @`** slide-in popups.
+- **Standalone Speech Bubble HUD Overlay, `/sd gui` Editor & Custom Alert Sounds:**
+  - Added a handcrafted pixel-art **Speech Bubble** HUD icon (zero outer box, tight symbol-only hitbox, bright red `1`–`9+` unread badge) visible and clickable on your HUD and while chat (`T`) is open — never obstructing Inventory or container menus.
+  - Added **`/sd gui`** (and **Settings ➜ Social ➜ `Move`**) to drag the overlay anywhere (clamped to screen bounds) and zoom in/out with scroll wheel or `-` / `+` (`0.75x`–`2.50x`).
+  - Added an optional bindable hotkey (**Options ➜ Controls ➜ SkyDreams ➜ Open Social / Latest DM**).
+  - Added customizable slide-in **Private Message & Guild Mention Alerts** (`Popup + Sound`, `Popup Only`, `OFF`) with draggable **Alert Volume (`0%–100%`)** and **Alert Duration (`2s–15s`)** sliders, 5 built-in sound presets, **Custom `.wav` sound loader** (`config/skydreams_sounds/`), **`Test Notification`**, and **`Sounds Folder (.wav)`**.
+- **Settings & UI Polish:**
+  - Reorganized **Settings** into 3 clean sub-tabs: **`Data & Scans`** (with collapsible **`SkyDreams Data & Scan Cache`**), **`Social`**, and **`GUI`**.
+  - Split **Tracking ➜ Fishing** into dedicated **`Lava`** (`Badger` Combat Islands / Crimson Isle & `Bobbin' Time`) and **`Water`** (`Nozzlenose` Fishing Islands, Water shards, Mythic Baby Yeti & Blizzard Mixin) sub-tabs.
+  - Replaced clunky Unifont sidebar glyphs with handcrafted pixel-art **Settings Gear** and **Social** icons, and made **`v Used Software & Data`** collapsible on the **About** page.
+
+### Fixed
+- Fixed `/g online` and `/g list` Brigadier command argument errors by dispatching full `/guild list` and `/guild online` commands.
+- Fixed an icon bug where opening Hypixel Bazaar's `Shards` menu could overwrite Attribute Shard player-head icons with Paper order buttons.
+- Corrected Crimson Isle Tracking classification (`Badger` / Combat Islands for Lava fishing, `Nozzlenose` / Fishing Islands for Water fishing).
+- Fixed Hypixel `/fl` parent divider blue (`§9`) overriding per-player inline rank colors.
+
 ## [0.3.0-beta.2] - 2026-12-18
 ### Added
 - **Full Tracking Stat Tab (SkyBlock `0.27.3`):**

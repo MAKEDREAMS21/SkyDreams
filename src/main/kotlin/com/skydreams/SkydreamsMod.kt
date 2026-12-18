@@ -5,6 +5,8 @@ import com.skydreams.config.SkydreamsConfig
 import com.skydreams.magicfind.MagicFindProfile
 import com.skydreams.magicfind.MagicFindRepository
 import com.skydreams.magicfind.MagicFindScanner
+import com.skydreams.social.DmToastHud
+import com.skydreams.social.SocialManager
 import com.skydreams.tracking.TrackingRepository
 import com.skydreams.update.UpdateChecker
 import net.fabricmc.api.ClientModInitializer
@@ -23,6 +25,8 @@ object SkydreamsMod : ClientModInitializer {
         TrackingRepository.init()
         MagicFindProfile.load()
         MagicFindScanner.init()
+        SocialManager.init()
+        DmToastHud.init()
         UpdateChecker.init()
         SkydreamsCommand.init()
 
