@@ -43,6 +43,11 @@ data class ConfigData(
     var dmBadgeX: Int = -1, // -1 = auto default position
     var dmBadgeY: Int = -1,
     var dmBadgeScale: Float = 1.25f, // 0.75f .. 2.5f zoom scale
+    // Unified In-Game Chat integration (Settings -> Chat) — purely visual, zero conflict with SBO/Feesh/RFU/SkyHanni!
+    var chatTabsEnabled: Boolean = true,
+    var chatShowNicknamesInChat: Boolean = true,
+    var chatHighlightMentions: Boolean = true,
+    var chatEmojiPickerInChat: Boolean = true,
     // Remembered open/closed states for collapsible sections & sidebar trees (default closed!)
     var aboutCreditsExpanded: Boolean = false,
     var settingsDataExpanded: Boolean = false,

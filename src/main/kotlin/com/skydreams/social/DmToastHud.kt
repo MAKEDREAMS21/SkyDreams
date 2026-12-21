@@ -83,10 +83,14 @@ object DmToastHud {
         val holdMs: Long,
         val badgeLabel: String = "DM",
         val accentColor: Int = 0xFF55FFAA.toInt(),
+        val jumpChannel: String = "DM", // "DM", "GUILD", "PARTY", "ALL"
         val createdAtMs: Long = System.currentTimeMillis(),
     )
 
+    private data class ToastHitbox(val x: Int, val y: Int, val w: Int, val h: Int, val toast: DmToast)
+
     private val activeToasts = CopyOnWriteArrayList<DmToast>()
+    private val toastHitboxes = CopyOnWriteArrayList<ToastHitbox>()
     private var openSocialKey: KeyMapping? = null
 
     @Volatile
@@ -121,19 +125,41 @@ object DmToastHud {
             if (screen !is ChatScreen) return@register
 
             ScreenEvents.afterExtract(screen).register { _, graphics, mouseX, mouseY, _ ->
-                if (!SkydreamsConfig.data.dmBadgeEnabled) return@register
-                renderHudBadge(graphics, mouseX, mouseY)
+                if (SkydreamsConfig.data.dmBadgeEnabled) {
+                    renderHudBadge(graphics, mouseX, mouseY)
+                }
+                renderInScreen(graphics)
             }
 
             ScreenMouseEvents.allowMouseClick(screen).register { _, event ->
-                if (event.button() != 0 || !isBadgeVisibleNow()) return@register true
+                if (event.button() != 0) return@register true
+                val mx = event.x()
+                val my = event.y()
+
+                // 1. Clicking a live slide-in popup jumps directly to that mention / DM tab!
+                for (box in toastHitboxes) {
+                    if (mx >= box.x && mx <= box.x + box.w && my >= box.y && my <= box.y + box.h) {
+                        val t = box.toast
+                        activeToasts.remove(t)
+                        when (t.jumpChannel) {
+                            "GUILD" -> InGameChatManager.jumpToMention(InGameChatManager.ChatTab.Guild, t.message)
+                            "PARTY" -> InGameChatManager.jumpToMention(InGameChatManager.ChatTab.Party, t.message)
+                            "ALL" -> InGameChatManager.jumpToMention(InGameChatManager.ChatTab.All, t.message)
+                            else -> {
+                                SocialManager.ensureDmTabOpen(t.sender)
+                                InGameChatManager.selectTab(InGameChatManager.ChatTab.DmThread(t.sender))
+                            }
+                        }
+                        return@register false
+                    }
+                }
+
+                // 2. Standalone Speech Bubble HUD icon hitbox
+                if (!isBadgeVisibleNow()) return@register true
                 val client = Minecraft.getInstance()
                 val scale = clampedScale()
                 val size = badgePixelSize(scale)
                 val (bx, by) = resolveBadgePosition(client.window.guiScaledWidth, client.window.guiScaledHeight, scale)
-                val mx = event.x()
-                val my = event.y()
-                // Tight symbol-only hitbox (no oversized outer box!)
                 if (mx >= bx && mx <= bx + size && my >= by && my <= by + size) {
                     openLatestDmOrSocial()
                     return@register false
@@ -145,11 +171,49 @@ object DmToastHud {
 
     fun openLatestDmOrSocial() {
         val unreadSender = SocialManager.latestUnreadSenderOrNull()
-        val openGuild = unreadSender == null && SocialManager.unreadGuildMentions > 0
+        if (unreadSender != null) {
+            SkydreamsCommand.openDeferred(
+                SkydreamsScreen(
+                    initialSocialTab = SocialSubTab.FRIENDS,
+                    initialDmTarget = unreadSender,
+                ),
+            )
+            return
+        }
+        // If latest unread alert is a Guild / Party / All @mention, jump straight to it in chat with gold flash!
+        if (SkydreamsConfig.data.chatTabsEnabled) {
+            when {
+                SocialManager.latestMentionChannel == "PARTY" && SocialManager.unreadPartyMentions > 0 -> {
+                    InGameChatManager.jumpToMention(InGameChatManager.ChatTab.Party, SocialManager.latestPartyMentionText, openChatIfClosed = true)
+                    return
+                }
+                SocialManager.latestMentionChannel == "ALL" && SocialManager.unreadAllMentions > 0 -> {
+                    InGameChatManager.jumpToMention(InGameChatManager.ChatTab.All, SocialManager.latestAllMentionText, openChatIfClosed = true)
+                    return
+                }
+                SocialManager.latestMentionChannel == "GUILD" && SocialManager.unreadGuildMentions > 0 -> {
+                    InGameChatManager.jumpToMention(InGameChatManager.ChatTab.Guild, SocialManager.latestGuildMentionText, openChatIfClosed = true)
+                    return
+                }
+                SocialManager.unreadPartyMentions > 0 -> {
+                    InGameChatManager.jumpToMention(InGameChatManager.ChatTab.Party, SocialManager.latestPartyMentionText, openChatIfClosed = true)
+                    return
+                }
+                SocialManager.unreadAllMentions > 0 -> {
+                    InGameChatManager.jumpToMention(InGameChatManager.ChatTab.All, SocialManager.latestAllMentionText, openChatIfClosed = true)
+                    return
+                }
+                SocialManager.unreadGuildMentions > 0 -> {
+                    InGameChatManager.jumpToMention(InGameChatManager.ChatTab.Guild, SocialManager.latestGuildMentionText, openChatIfClosed = true)
+                    return
+                }
+            }
+        }
+        val openGuild = SocialManager.unreadGuildMentions > 0
         SkydreamsCommand.openDeferred(
             SkydreamsScreen(
                 initialSocialTab = if (openGuild) SocialSubTab.GUILD else SocialSubTab.FRIENDS,
-                initialDmTarget = unreadSender,
+                initialDmTarget = null,
             ),
         )
     }
@@ -297,6 +361,7 @@ object DmToastHud {
         ignoreToggle: Boolean = false,
         badgeLabel: String = "DM",
         accentColor: Int = 0xFF55FFAA.toInt(),
+        jumpChannel: String = "DM",
     ) {
         val cfg = SkydreamsConfig.data
         if (!ignoreToggle && !cfg.dmNotificationsEnabled) return
@@ -310,6 +375,7 @@ object DmToastHud {
             holdMs = holdMs,
             badgeLabel = badgeLabel,
             accentColor = accentColor,
+            jumpChannel = jumpChannel,
         )
         while (activeToasts.size > 3) {
             activeToasts.removeAt(0)
@@ -413,6 +479,7 @@ object DmToastHud {
     }
 
     private fun renderToasts(graphics: GuiGraphicsExtractor) {
+        toastHitboxes.clear()
         if (activeToasts.isEmpty()) return
 
         val now = System.currentTimeMillis()
@@ -481,7 +548,7 @@ object DmToastHud {
                 ly += font.lineHeight + 1
             }
 
-            val footerHint = if (dmTag.startsWith("PARTY") || dmTag.startsWith("CHAT")) "Mentioned you" else "/sd to reply"
+            val footerHint = if (toast.jumpChannel != "DM") "Click in chat to jump" else "Click in chat or /sd"
             graphics.text(font, footerHint, x + toastW - font.width(footerHint) - 6, y + toastH - 10, 0xFF7B879E.toInt(), false)
 
             val remainFrac = (1.0 - (elapsed.toDouble() / totalMs.toDouble())).coerceIn(0.0, 1.0)
@@ -490,6 +557,7 @@ object DmToastHud {
                 graphics.fill(x + 3, y + toastH - 2, x + 3 + barW, y + toastH, toast.accentColor)
             }
 
+            toastHitboxes += ToastHitbox(x, y, toastW, toastH, toast)
             bottomY = y - gap
         }
     }

@@ -6,6 +6,7 @@ import com.skydreams.magicfind.MagicFindProfile
 import com.skydreams.magicfind.MagicFindRepository
 import com.skydreams.magicfind.MagicFindScanner
 import com.skydreams.social.DmToastHud
+import com.skydreams.social.InGameChatManager
 import com.skydreams.social.SocialManager
 import com.skydreams.tracking.TrackingRepository
 import com.skydreams.update.UpdateChecker
@@ -26,6 +27,7 @@ object SkydreamsMod : ClientModInitializer {
         MagicFindProfile.load()
         MagicFindScanner.init()
         SocialManager.init()
+        InGameChatManager.init()
         DmToastHud.init()
         UpdateChecker.init()
         SkydreamsCommand.init()

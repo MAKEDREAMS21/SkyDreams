@@ -18,6 +18,7 @@ import com.skydreams.social.DmToastHud
 import com.skydreams.social.EmojiEntry
 import com.skydreams.social.FriendEntry
 import com.skydreams.social.GuildMemberEntry
+import com.skydreams.social.InGameChatManager
 import com.skydreams.social.SocialChatMessage
 import com.skydreams.social.SocialEmojis
 import com.skydreams.social.SocialGroup
@@ -82,6 +83,7 @@ class SkydreamsScreen(
     private enum class SettingsSubTab {
         DATA_SCANS,
         SOCIAL,
+        CHAT,
         GUI,
     }
 
@@ -287,6 +289,7 @@ class SkydreamsScreen(
 
         if (!hasScannedOnOpen) {
             hasScannedOnOpen = true
+            SocialManager.markUserActivity()
             MagicFindIcons.clearFallbacks()
             TrackingCatalog.refreshSymbolCache()
             MagicFindScanner.scanLiveState()
@@ -1398,7 +1401,7 @@ class SkydreamsScreen(
 
         val now = System.currentTimeMillis()
         if (activeSocialTab == SocialSubTab.GUILD) {
-            val gOnlineLabel = "/g online"
+            val gOnlineLabel = "Refresh Online"
             val gw = font.width(gOnlineLabel) + 10
             val gx = (right - gw).coerceAtLeast(bx)
             if (gx + gw <= right + 2) {
@@ -1515,8 +1518,6 @@ class SkydreamsScreen(
         val unread = SocialManager.unreadDmCount(friend.username)
         val unreadText = if (unread > 9) "9+" else "$unread"
         val unreadBadgeW = if (unread > 0) font.width(unreadText) + 10 else 0
-        val lvlText = if (friend.skyblockLevel > 0) " [${friend.skyblockLevel}]" else ""
-        val lvlW = if (lvlText.isNotEmpty()) font.width(lvlText) else 0
 
         var nx = left + 24
         if (fav) {
@@ -1528,13 +1529,13 @@ class SkydreamsScreen(
         val nick = SocialManager.nicknameFor(friend.username)
         val note = SocialManager.noteFor(friend.username)
         val noteMarkW = if (note.isNotBlank()) font.width(" ✎") else 0
-        val availNameW = (left + rowW - nx - unreadBadgeW - lvlW - noteMarkW - 3).coerceAtLeast(24)
+        val availNameW = (left + rowW - nx - unreadBadgeW - noteMarkW - 3).coerceAtLeast(24)
         val trimmedName = trimToWidth(displayName, availNameW)
         graphics.text(font, trimmedName, nx, rowY + 4, friend.nameColor, isModern)
 
         var afterNameX = nx + font.width(trimmedName)
         if (nick.isNotBlank()) {
-            val remForNick = (left + rowW - afterNameX - unreadBadgeW - lvlW - noteMarkW - 4)
+            val remForNick = (left + rowW - afterNameX - unreadBadgeW - noteMarkW - 4)
             if (remForNick >= 20) {
                 val nickDisplay = trimToWidth(" ($nick)", remForNick)
                 graphics.text(font, nickDisplay, afterNameX, rowY + 4, 0xFF9AA7BE.toInt(), false)
@@ -1542,9 +1543,8 @@ class SkydreamsScreen(
             }
         }
         if (note.isNotBlank()) {
-            if (afterNameX + noteMarkW <= left + rowW - unreadBadgeW - lvlW - 2) {
+            if (afterNameX + noteMarkW <= left + rowW - unreadBadgeW - 2) {
                 graphics.text(font, " ✎", afterNameX, rowY + 4, 0xFFE6C873.toInt(), false)
-                afterNameX += noteMarkW
             }
         }
         if (hovered && (nick.isNotBlank() || note.isNotBlank())) {
@@ -1555,12 +1555,6 @@ class SkydreamsScreen(
                 lines += Component.literal("Note: $note").withStyle(ChatFormatting.GRAY)
             }
             pendingTooltip = lines
-        }
-
-        if (lvlText.isNotEmpty()) {
-            if (afterNameX + lvlW <= left + rowW - unreadBadgeW - 2) {
-                graphics.text(font, lvlText, afterNameX, rowY + 4, 0xFF5CE1FF.toInt(), false)
-            }
         }
 
         if (unread > 0) {
@@ -1944,22 +1938,19 @@ class SkydreamsScreen(
                     val nick = SocialManager.nicknameFor(member.username)
                     val note = SocialManager.noteFor(member.username)
                     val noteMarkW = if (note.isNotBlank()) font.width(" ✎") else 0
-                    val lvlText = if (member.skyblockLevel > 0) " [${member.skyblockLevel}]" else ""
-                    val lvlW = if (lvlText.isNotEmpty()) font.width(lvlText) else 0
-                    val trimmed = trimToWidth(displayName, (left + rowW - gx - lvlW - noteMarkW - 3).coerceAtLeast(24))
+                    val trimmed = trimToWidth(displayName, (left + rowW - gx - noteMarkW - 3).coerceAtLeast(24))
                     graphics.text(font, trimmed, gx, rowY + 7, member.nameColor, isModern)
                     var afterGx = gx + font.width(trimmed)
                     if (nick.isNotBlank()) {
-                        val rem = left + rowW - afterGx - lvlW - noteMarkW - 4
+                        val rem = left + rowW - afterGx - noteMarkW - 4
                         if (rem >= 20) {
                             val nickDisp = trimToWidth(" ($nick)", rem)
                             graphics.text(font, nickDisp, afterGx, rowY + 7, 0xFF9AA7BE.toInt(), false)
                             afterGx += font.width(nickDisp)
                         }
                     }
-                    if (note.isNotBlank() && afterGx + noteMarkW <= left + rowW - lvlW - 2) {
+                    if (note.isNotBlank() && afterGx + noteMarkW <= left + rowW - 2) {
                         graphics.text(font, " ✎", afterGx, rowY + 7, 0xFFE6C873.toInt(), false)
-                        afterGx += noteMarkW
                     }
                     if (hovered && (nick.isNotBlank() || note.isNotBlank())) {
                         val lines = mutableListOf<Component>()
@@ -1969,9 +1960,6 @@ class SkydreamsScreen(
                             lines += Component.literal("Note: $note").withStyle(ChatFormatting.GRAY)
                         }
                         pendingTooltip = lines
-                    }
-                    if (lvlText.isNotEmpty() && afterGx + lvlW <= left + rowW - 2) {
-                        graphics.text(font, lvlText, afterGx, rowY + 7, 0xFF5CE1FF.toInt(), false)
                     }
 
                     if (visBottom > visTop) {
@@ -2285,10 +2273,7 @@ class SkydreamsScreen(
         val friendsForCompact = friend?.friendsForText?.let { SocialManager.formatCompactDuration(it) }.orEmpty()
         val friendsForSuffix = if (friendsForCompact.isNotBlank()) " • Friends $friendsForCompact" else ""
         val dotColor = friend?.presence?.dotColor ?: SocialPresence.ONLINE.dotColor
-        val displayHeaderName = buildString {
-            append(targetName)
-            if (friend != null && friend.skyblockLevel > 0) append(" [${friend.skyblockLevel}]")
-        }
+        val displayHeaderName = targetName
 
         // Header: Player head + Name (Nickname) + Status + ★ Favorite + Quick Action Buttons
         val nick = SocialManager.nicknameFor(targetName)
@@ -4034,6 +4019,19 @@ class SkydreamsScreen(
             settingsSubTab = SettingsSubTab.SOCIAL
         } + 6
 
+        tx = drawFilterPill(
+            graphics = graphics,
+            x = tx,
+            y = top - 2,
+            selected = settingsSubTab == SettingsSubTab.CHAT,
+            borderColor = 0xFFFFD155.toInt(),
+            segments = listOf("In-Game Chat" to 0xFFFFE79A.toInt()),
+            mouseX = mouseX,
+            mouseY = mouseY,
+        ) {
+            settingsSubTab = SettingsSubTab.CHAT
+        } + 6
+
         drawFilterPill(
             graphics = graphics,
             x = tx,
@@ -4051,7 +4049,117 @@ class SkydreamsScreen(
         when (settingsSubTab) {
             SettingsSubTab.DATA_SCANS -> renderDataScansSettingsSubTab(graphics, left, bodyStartY, right, bottom, mouseX, mouseY)
             SettingsSubTab.SOCIAL -> renderSocialSettingsSubTab(graphics, left, bodyStartY, right, bottom, mouseX, mouseY)
+            SettingsSubTab.CHAT -> renderChatSettingsSubTab(graphics, left, bodyStartY, right, bottom, mouseX, mouseY)
             SettingsSubTab.GUI -> renderGuiSettingsSubTab(graphics, left, bodyStartY, right, bottom, mouseX, mouseY)
+        }
+    }
+
+    private fun renderChatSettingsSubTab(
+        graphics: GuiGraphicsExtractor,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
+        val config = SkydreamsConfig.data
+        val isModern = config.uiStyle == UiStyle.MODERN
+        val maxW = right - left
+        val rowBg = if (isModern) 0x55141A26 else 0xFF171C28.toInt()
+        val rowBorder = if (isModern) 0x663A4864 else 0xFF242D3F.toInt()
+
+        graphics.text(
+            font,
+            trimToWidth("Unified Social features on Minecraft's chat bar — 100% visual (safe for SBO, Feesh & RFU).", maxW),
+            left,
+            top,
+            0xFFA2AEC6.toInt(),
+            false,
+        )
+
+        var y = top + 14
+        val toggles = listOf(
+            Triple("Chat Channel & Open DM Tabs (All | Guild | Party | DMs)", config.chatTabsEnabled) {
+                config.chatTabsEnabled = !config.chatTabsEnabled
+                SkydreamsConfig.save()
+                if (!config.chatTabsEnabled) InGameChatManager.selectTab(InGameChatManager.ChatTab.All)
+                else InGameChatManager.applyChatFilter()
+            },
+            Triple("Show Nicknames & Hover Notes in Vanilla Chat", config.chatShowNicknamesInChat) {
+                config.chatShowNicknamesInChat = !config.chatShowNicknamesInChat
+                SkydreamsConfig.save()
+            },
+            Triple("Highlight @Mentions & Trigger Words ([@] Badge)", config.chatHighlightMentions) {
+                config.chatHighlightMentions = !config.chatHighlightMentions
+                SkydreamsConfig.save()
+            },
+            Triple("In-Game ☺ Emote Picker & :Autocomplete on Chat Bar", config.chatEmojiPickerInChat) {
+                config.chatEmojiPickerInChat = !config.chatEmojiPickerInChat
+                SkydreamsConfig.save()
+            },
+        )
+
+        val offW = font.width("OFF") + 12
+        val onW = font.width("ON") + 12
+        val offX = right - offW - 6
+        val onX = offX - onW - 4
+        val labelMaxW = (onX - left - 12).coerceAtLeast(80)
+
+        for ((label, active, toggleAction) in toggles) {
+            graphics.fill(left, y, right, y + 23, rowBg)
+            graphics.outline(left, y, maxW, 23, rowBorder)
+            graphics.text(font, trimToWidth(label, labelMaxW), left + 8, y + 7, 0xFFFFFFFF.toInt(), isModern)
+            drawStyleToggle(graphics, onX, y + 3, onW, 17, "ON", active, mouseX, mouseY) {
+                if (!active) toggleAction()
+            }
+            drawStyleToggle(graphics, offX, y + 3, offW, 17, "OFF", !active, mouseX, mouseY) {
+                if (active) toggleAction()
+            }
+            y += 27
+        }
+
+        // Info card explaining SBO/Feesh compatibility + Reset Active Tab button
+        y += 4
+        val cardH = 38
+        if (y + cardH <= bottom - 28) {
+            graphics.fill(left, y, right, y + cardH, rowBg)
+            graphics.outline(left, y, maxW, cardH, 0x6655FFAA)
+            graphics.text(font, "Mod Compatibility Guarantee", left + 8, y + 6, 0xFF55FFAA.toInt(), isModern)
+            graphics.text(
+                font,
+                trimToWidth("Other mods (SBO, Feesh, RFU, SkyHanni) always receive raw unmodified Hypixel chat.", maxW - 16),
+                left + 8,
+                y + 17,
+                0xFFC5D0E6.toInt(),
+                false,
+            )
+            graphics.text(
+                font,
+                trimToWidth("Typing on Guild, Party, or a DM tab auto-routes to /gc, /pc, or /msg (/ commands stay normal).", maxW - 16),
+                left + 8,
+                y + 27,
+                0xFF98A6BE.toInt(),
+                false,
+            )
+            y += cardH + 8
+        }
+
+        val resetLabel = "Reset Active Chat Tab to All"
+        val resetW = font.width(resetLabel) + 14
+        if (y + 20 <= bottom) {
+            val rHover = isInside(mouseX, mouseY, left, y, resetW, 20)
+            graphics.fill(left, y, left + resetW, y + 20, if (rHover) 0xFF283A56.toInt() else 0xFF1D293E.toInt())
+            graphics.outline(left, y, resetW, 20, 0xFF5CE1FF.toInt())
+            graphics.text(font, resetLabel, left + 7, y + 6, 0xFFD4ECFF.toInt(), false)
+            clickRegions += ClickRegion(left, y, resetW, 20) {
+                InGameChatManager.selectTab(InGameChatManager.ChatTab.All)
+                settingsFeedback = "✓ In-game chat filter reset to All!"
+                settingsFeedbackUntilMs = System.currentTimeMillis() + 3_000L
+            }
+            if (settingsFeedback.isNotEmpty() && System.currentTimeMillis() < settingsFeedbackUntilMs) {
+                graphics.text(font, settingsFeedback, left + resetW + 8, y + 6, 0xFF55FF7F.toInt(), false)
+            }
         }
     }
 
@@ -4795,6 +4903,7 @@ class SkydreamsScreen(
     }
 
     override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
+        SocialManager.markUserActivity()
         val mx = event.x()
         val my = event.y()
 
@@ -4976,6 +5085,7 @@ class SkydreamsScreen(
     }
 
     override fun keyPressed(event: KeyEvent): Boolean {
+        SocialManager.markUserActivity()
         val nBox = noteEditBox
         if (!showTutorialOverlay && activeTab == MainTab.SOCIAL && editingNoteTarget != null && nBox != null && nBox.isFocused) {
             if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {

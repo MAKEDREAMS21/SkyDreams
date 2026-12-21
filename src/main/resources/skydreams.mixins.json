@@ -4,7 +4,11 @@
   "package": "com.skydreams.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "PlayerTabOverlayAccessor"
+    "PlayerTabOverlayAccessor",
+    "ChatComponentAccessor",
+    "ChatScreenAccessor",
+    "ChatComponentMixin",
+    "ChatScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

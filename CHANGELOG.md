@@ -2,6 +2,27 @@
 
 All notable changes to **SkyDreams** will be documented in this file.
 
+## [0.5.0-beta.3] - 2026-12-21
+### Added
+- **Unified In-Game Chat Bar (Dual-Row Layout):**
+  - **Bottom of Chat:** Compact fixed-width controls (`All | Guild | Party | Social | ☺`) that auto-hide cleanly whenever typing a `/` command so Minecraft's command autocomplete and your Hotbar are never blocked.
+  - **Top of Chat:** Live synced **Open DM Tabs** (`[ ● ★ Friend 2 × ]`) that only appear when you have active DM conversations, persist across Minecraft restarts, show live online/away/offline status + gold `★` Favorite stars + inline Nicknames + hover Notes, and auto-route plain messages to `/msg`, `/gc`, or `/pc` (slash commands always pass through untouched).
+  - **100% Mod-Safe Architecture:** Uses non-destructive display-queue filtering and post-event visual styling so **SBO**, **Feesh**, **RFU**, and **SkyHanni** always receive 100% original raw Hypixel chat.
+- **Lossless 500-Line Multi-Channel Chat History:**
+  - Replaced Minecraft's destructive `visibleMessageFilter` with display-only filtering and expanded chat history from 100 to **500 lines** so switching between `All`, `Guild`, `Party`, and open DM tabs never drops a single message or loot drop!
+- **Discord-Style Jump-to-Mention + Temporary Gold Flash:**
+  - Clicking an unread **`All` / `Guild` / `Party`** tab badge, clicking a live **`GUILD @` / `PARTY @` / `CHAT @`** slide-in popup while chat is open, or pressing your SkyDreams hotkey jumps straight to that exact channel, auto-scrolls directly to the mention in context, and temporarily flashes a smooth fading warm gold highlight behind the message.
+- **In-Game Chat Nicknames, Favorite Stars, Hover Notes, `[@]` Highlights & RFU/Hypixel Emotes:**
+  - Shows gold **`★`** Favorite stars, muted inline `(Nickname)`, hover Notes, bold gold **`[@]`** mention badges, and an in-game **`☺` RFU + Hypixel Emote Picker** + live `:shortcode` autocomplete directly on Minecraft's chat bar.
+  - Added a dedicated **Settings ➜ `In-Game Chat`** tab with individual ON/OFF toggles for every feature.
+- **Smart Window Focus + 15s Idle Detection:**
+  - Always fires popups, sound, and red unread badges while fishing/playing, alt-tabbed, AFK (15s+ idle), or on `All` chat — only silences pings while actively focused & chatting inside that exact DM/Guild tab.
+
+### Improved & Fixed
+- Fixed **All Chat `@mention`** detection everywhere including Private Islands (`[Guest]`, `[Owner]`, `[Co-op]`), Dungeons (`[DEAD]`, class tags), `Co-op >`, and `Officer >` chat.
+- Fixed Best Friend `☆` / Favorite `★` symbols in DMs (`From ☆ Name ☆:`) so DM tabs never show empty history.
+- Removed `[Level]` tags from the Social roster & chat headers and renamed `/g online` ➜ **`Refresh Online`**.
+
 ## [0.4.0-beta.2] - 2026-12-18
 ### Added
 - **Universal Multi-Channel Chat `@Mention` & Custom Trigger Words:**

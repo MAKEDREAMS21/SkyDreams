@@ -46,6 +46,7 @@ data class SocialProfileData(
     val favorites: MutableSet<String> = mutableSetOf(), // lowercase usernames
     val groups: MutableList<SocialGroup> = mutableListOf(),
     val players: MutableMap<String, CachedPlayerMeta> = mutableMapOf(), // key = lowercase username
+    val openDmTabs: MutableList<String> = mutableListOf(), // persisted Steam-style open DM tabs across restarts!
 )
 
 object SocialProfile {
