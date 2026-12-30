@@ -2,9 +2,15 @@ package com.skydreams
 
 import com.skydreams.command.SkydreamsCommand
 import com.skydreams.config.SkydreamsConfig
+import com.skydreams.magicfind.BuffAlertHud
 import com.skydreams.magicfind.MagicFindProfile
 import com.skydreams.magicfind.MagicFindRepository
 import com.skydreams.magicfind.MagicFindScanner
+import com.skydreams.mining.MiningProfile
+import com.skydreams.mining.MiningScanner
+import com.skydreams.slayer.SlayerHudRenderer
+import com.skydreams.slayer.SlayerProfile
+import com.skydreams.slayer.VoidgloomTracker
 import com.skydreams.social.DmToastHud
 import com.skydreams.social.InGameChatManager
 import com.skydreams.social.SocialManager
@@ -26,6 +32,12 @@ object SkydreamsMod : ClientModInitializer {
         TrackingRepository.init()
         MagicFindProfile.load()
         MagicFindScanner.init()
+        MiningProfile.load()
+        MiningScanner.init()
+        SlayerProfile.load()
+        VoidgloomTracker.init()
+        SlayerHudRenderer.init()
+        BuffAlertHud.init()
         SocialManager.init()
         InGameChatManager.init()
         DmToastHud.init()

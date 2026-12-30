@@ -28,11 +28,10 @@
                        "shardName":  "Giant Isopod Shard",
                        "maxLevel":  10,
                        "mfPerLevel":  0.5,
-                       "condition":  "Fishing Islands",
+                       "condition":  "Fishing Islands (Water)",
                        "sections":  [
                                         "ALL",
                                         "FISHING",
-                                        "FISHING_LAVA",
                                         "FISHING_WATER"
                                     ],
                        "matchKeywords":  [
@@ -117,7 +116,9 @@
                        "condition":  "Undead Mobs",
                        "sections":  [
                                         "ALL",
-                                        "COMBAT"
+                                        "COMBAT",
+                                        "FISHING",
+                                        "FISHING_WATER"
                                     ],
                        "matchKeywords":  [
                                              "undead fortune",
@@ -149,7 +150,10 @@
                        "condition":  "Animal Mobs",
                        "sections":  [
                                         "ALL",
-                                        "COMBAT"
+                                        "COMBAT",
+                                        "DIANA",
+                                        "FISHING",
+                                        "FISHING_WATER"
                                     ],
                        "matchKeywords":  [
                                              "animal fortune",
@@ -197,7 +201,11 @@
                        "condition":  "Elusive Mobs",
                        "sections":  [
                                         "ALL",
-                                        "COMBAT"
+                                        "COMBAT",
+                                        "DIANA",
+                                        "FISHING",
+                                        "FISHING_LAVA",
+                                        "FISHING_WATER"
                                     ],
                        "matchKeywords":  [
                                              "elusive fortune",
@@ -245,7 +253,11 @@
                        "condition":  "Construct Mobs",
                        "sections":  [
                                         "ALL",
-                                        "COMBAT"
+                                        "COMBAT",
+                                        "DIANA",
+                                        "FISHING",
+                                        "FISHING_LAVA",
+                                        "FISHING_WATER"
                                     ],
                        "matchKeywords":  [
                                              "construct fortune",
@@ -483,7 +495,10 @@
                                "condition":  "Animal Mobs",
                                "sections":  [
                                                 "ALL",
-                                                "COMBAT"
+                                                "COMBAT",
+                                                "DIANA",
+                                                "FISHING",
+                                                "FISHING_WATER"
                                             ],
                                "tiers":  [
                                              {
@@ -576,5 +591,5 @@
                                  "pet_item_four_eyed_fish":  "ewogICJ0aW1lc3RhbXAiIDogMTY4MDIxNzQ3ODIwMSwKICAicHJvZmlsZUlkIiA6ICJhNWVmNzE3YWI0MjA0MTQ4ODlhOTI5ZDA5OTA0MzcwMyIsCiAgInByb2ZpbGVOYW1lIiA6ICJkZXBsZXRpbmciLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvMTliOWY0M2I1MWJkNDViZWRmMDllNDU4MmQ3NjJkMjZjMDMxODQ3ZmM4ZjMwZDI1MzA1NzkyYzU3NDE4MWQzZiIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
                                  "acc_pulse_line":  "ewogICJ0aW1lc3RhbXAiIDogMTY0MTA5ODY0NTEyOCwKICAicHJvZmlsZUlkIiA6ICIwMGZiNTRiOWI4NDA0YTA0YTViMmJhMzBlYzBlYTAxMiIsCiAgInByb2ZpbGVOYW1lIiA6ICJrbGxveWQ3MCIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9lNWViZjZmMTQzMDFkM2ViZDE0NTMzNTg3ZDJhMmQ0ODIzNDQzM2IxN2M5ZDJmMTM5MzRiN2NhYjQ1OGVlMjY3IiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0="
                              },
-    "dataVersion":  1
+    "dataVersion":  2
 }

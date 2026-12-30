@@ -523,7 +523,7 @@ object DmToastHud {
             graphics.fill(x + 19, y + 17, x + 24, y + 22, 0xFF0A0D14.toInt())
             graphics.fill(x + 20, y + 18, x + 23, y + 21, 0xFF55FF7F.toInt())
 
-            val headerName = toast.sender
+            val headerName = if (toast.badgeLabel == "ONLINE" && toast.rankTag.isNotBlank()) toast.rankTag else toast.sender
             val dmTag = toast.badgeLabel
             val dmW = font.width(dmTag) + 6
             val maxNameW = (toastW - 30 - dmW - 8).coerceAtLeast(40)
@@ -534,6 +534,7 @@ object DmToastHud {
             }
             graphics.text(font, trimmedName, x + 27, y + 5, toast.nameColor, true)
             val (tagBg, tagFg) = when {
+                dmTag == "ONLINE" -> 0xFF1D4834.toInt() to 0xFF7BFF9C.toInt()
                 dmTag.startsWith("GUILD") -> 0xFF4A3A14.toInt() to 0xFFFFDF7A.toInt()
                 dmTag.startsWith("PARTY") -> 0xFF1A3A54.toInt() to 0xFF8CE8FF.toInt()
                 dmTag.startsWith("CHAT") -> 0xFF3A2256.toInt() to 0xFFE2B8FF.toInt()
@@ -548,7 +549,11 @@ object DmToastHud {
                 ly += font.lineHeight + 1
             }
 
-            val footerHint = if (toast.jumpChannel != "DM") "Click in chat to jump" else "Click in chat or /sd"
+            val footerHint = when {
+                toast.badgeLabel == "ONLINE" -> "Click in chat to DM"
+                toast.jumpChannel != "DM" -> "Click in chat to jump"
+                else -> "Click in chat or /sd"
+            }
             graphics.text(font, footerHint, x + toastW - font.width(footerHint) - 6, y + toastH - 10, 0xFF7B879E.toInt(), false)
 
             val remainFrac = (1.0 - (elapsed.toDouble() / totalMs.toDouble())).coerceIn(0.0, 1.0)

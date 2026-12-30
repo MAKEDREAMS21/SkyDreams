@@ -31,10 +31,19 @@ data class ConfigData(
     var interceptSocialCommands: Boolean = true,
     var dmNotificationsEnabled: Boolean = true,
     var dmPingSoundEnabled: Boolean = true,
+    var favoriteOnlineToastEnabled: Boolean = true,
     var mentionGuildEnabled: Boolean = true,
     var mentionPartyEnabled: Boolean = true,
     var mentionAllChatEnabled: Boolean = true,
     var customMentionWords: String = "", // Comma-separated extra trigger words (IGN is always matched automatically)
+    // Per-buff Expiring Soon (1h, 30m, 5m, 1m) & Missing Warnings (Settings -> Buff Alerts)
+    var buffAlertsEnabled: Boolean = true,
+    var buffAlertCake: Boolean = true,
+    var buffAlertBeacon: Boolean = true,
+    var buffAlertCookie: Boolean = true,
+    var buffAlertGodPot: Boolean = true,
+    var buffAlertShowMissingHud: Boolean = false,
+    var buffAlertTitleWarnings: Boolean = true,
     var dmNotificationVolume: Int = 65, // 0..100 (%)
     var dmNotificationDurationSec: Int = 6, // 2..15 seconds
     var dmNotificationSound: String = "PLING", // Built-in preset or "custom:<file.wav>"
@@ -55,6 +64,21 @@ data class ConfigData(
     var sidebarTrackingFishingExpanded: Boolean = false,
     var sidebarMagicFindExpanded: Boolean = false,
     var sidebarMagicFindFishingExpanded: Boolean = false,
+    var sidebarMiningExpanded: Boolean = false,
+    // Voidgloom Slayer HUD (Slayers tab)
+    var slayerBossHudEnabled: Boolean = true,
+    var slayerProgressHudEnabled: Boolean = true,
+    var slayerProgressOnlyWhenActiveQuest: Boolean = true,
+    var slayerYangGlyphAlertEnabled: Boolean = true,
+    var slayerYangGlyphSoundEnabled: Boolean = false,
+    var slayerKillTimeChatEnabled: Boolean = true,
+    var slayerAatroxBonus: Boolean = false,
+    var slayerBossHudX: Int = -1,
+    var slayerBossHudY: Int = -1,
+    var slayerBossHudScale: Float = 1.0f,
+    var slayerProgressHudX: Int = -1,
+    var slayerProgressHudY: Int = -1,
+    var slayerProgressHudScale: Float = 1.0f,
     // Modern GUI customization (Settings -> GUI)
     var backgroundOpacity: Int = 72, // 20..100 (%)
     var backgroundColorRgb: Int = 0x0E1118, // Base RGB tint (default Midnight)

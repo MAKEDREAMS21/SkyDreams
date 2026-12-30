@@ -18,14 +18,94 @@ enum class MagicFindSection(val id: String, val label: String, val breadcrumb: S
     DIANA("DIANA", "Diana", "Magic Find › Diana", 0xFF55FF7F.toInt()),
 }
 
+enum class MagicFindSubMode(
+    val section: MagicFindSection,
+    val label: String,
+    val heroName: String,
+    val accentColor: Int,
+) {
+    // Lava Fishing sub-modes
+    LAVA_ALL(MagicFindSection.FISHING_LAVA, "All", "Lava", 0xFFFF5555.toInt()),
+    LAVA_NORMAL(MagicFindSection.FISHING_LAVA, "Normal", "Normal Lava", 0xFFFF7A55.toInt()),
+    LAVA_HOTSPOT(MagicFindSection.FISHING_LAVA, "Hotspot", "Hotspot Lava", 0xFFFFAA33.toInt()),
+
+    // Water Fishing sub-modes
+    WATER_ALL(MagicFindSection.FISHING_WATER, "All", "Water", 0xFF5599FF.toInt()),
+    WATER_JERRY(MagicFindSection.FISHING_WATER, "❄ Jerry", "Jerry", 0xFF66E8FF.toInt()),
+    WATER_SHARK(MagicFindSection.FISHING_WATER, "Shark", "Shark", 0xFF4CA8FF.toInt()),
+    WATER_SPOOKY(MagicFindSection.FISHING_WATER, "Spooky", "Spooky", 0xFFFF9A44.toInt()),
+    WATER_HOTSPOT(MagicFindSection.FISHING_WATER, "Hotspot", "Hotspot Water", 0xFF3FD8B8.toInt()),
+
+    // Combat sub-modes (5 Overworld Slayers + Ghost Grind!)
+    COMBAT_ALL(MagicFindSection.COMBAT, "All", "Combat", 0xFFFF5555.toInt()),
+    COMBAT_ZOMBIE(MagicFindSection.COMBAT, "Zombie", "Zombie Slayer", 0xFF55CC66.toInt()),
+    COMBAT_SPIDER(MagicFindSection.COMBAT, "Spider", "Spider Slayer", 0xFFFF5566.toInt()),
+    COMBAT_WOLF(MagicFindSection.COMBAT, "Wolf", "Wolf Slayer", 0xFFDCE6F5.toInt()),
+    COMBAT_EMAN(MagicFindSection.COMBAT, "Eman", "Enderman Slayer", 0xFFC57BFF.toInt()),
+    COMBAT_BLAZE(MagicFindSection.COMBAT, "Blaze", "Blaze Slayer", 0xFFFF9238.toInt()),
+    COMBAT_GHOST(MagicFindSection.COMBAT, "Ghost", "Ghost Grind", 0xFF7BE8FF.toInt()),
+    ;
+
+    companion object {
+        fun forSection(section: MagicFindSection): List<MagicFindSubMode> =
+            entries.filter { it.section == section }
+
+        fun defaultFor(section: MagicFindSection): MagicFindSubMode? =
+            forSection(section).firstOrNull()
+    }
+}
+
 enum class MagicFindCategory(val label: String) {
     SHARDS("Shards & Attributes"),
     BEACON("Beacon"),
     GEAR("Gear & Enchants"),
+    BESTIARY("Bestiary (/be)"),
+    WITCH_STEWS("Witch Stews (Year of the Witch)"),
     ACCESSORIES("Accessories"),
     PETS("Pets"),
     CONSUMABLES("Consumables & Profile"),
 }
+
+enum class MfLoadoutGroup(val label: String, val accentColor: Int) {
+    GEAR("Gear", 0xFFFF7A55.toInt()),
+    BESTIARY("Bestiary", 0xFFFFD155.toInt()),
+    SHARDS("Shards", 0xFFB87BFF.toInt()),
+    GLOBAL("Global", 0xFF5CE1FF.toInt()),
+}
+
+data class BestiaryMobDef(
+    val id: String,
+    val name: String,
+    val maxTier: Int,
+    val mfPerTier: Int = 3,
+    val sections: Set<String>,
+    val subModes: Set<MagicFindSubMode> = emptySet(),
+    val matchKeywords: List<String>,
+    val fallbackItem: net.minecraft.world.item.Item,
+    val locationHint: String,
+)
+
+data class WitchStewDef(
+    val id: String,
+    val name: String,
+    val ingredient: String,
+    val mobType: String,
+    val sections: Set<String>,
+    val subModes: Set<MagicFindSubMode> = emptySet(),
+    val fallbackItem: net.minecraft.world.item.Item,
+)
+
+data class EffectiveMfBreakdown(
+    val totalEffective: Double,
+    val totalMax: Double,
+    val globalMf: Double,
+    val gearMf: Double,
+    val bestiaryMf: Double,
+    val bestiaryApplicable: Boolean,
+    val shardsMf: Double,
+    val usingLiveGlobal: Boolean,
+    val readyCheckItems: List<String> = emptyList(),
+)
 
 enum class CheckStatus(val symbol: String, val color: Int, val label: String) {
     OBTAINED("✓", 0xFF55FF7F.toInt(), "Obtained"),
@@ -52,10 +132,147 @@ data class MagicFindEntry(
     val ahItemIds: List<String> = emptyList(),
     val upgradeQuantity: Int = 1,
     val ironmanGuide: String = "",
-)
+    val inactiveWarning: String? = null,
+) {
+    fun loadoutGroup(): MfLoadoutGroup = when (category) {
+        MagicFindCategory.BESTIARY -> MfLoadoutGroup.BESTIARY
+        MagicFindCategory.SHARDS -> MfLoadoutGroup.SHARDS
+        MagicFindCategory.WITCH_STEWS -> MfLoadoutGroup.GLOBAL
+        MagicFindCategory.GEAR, MagicFindCategory.PETS -> if (isGlobal) MfLoadoutGroup.GLOBAL else MfLoadoutGroup.GEAR
+        MagicFindCategory.BEACON, MagicFindCategory.ACCESSORIES, MagicFindCategory.CONSUMABLES ->
+            if (isGlobal) MfLoadoutGroup.GLOBAL else MfLoadoutGroup.GEAR
+    }
+}
 
 object MagicFindCatalog {
     private val ROMAN = arrayOf("0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
+
+    // Exact per-mob Bestiary max tiers (+3 ✯ Magic Find per tier; auto-learns (MAX!) from /be tooltips too!)
+    val BESTIARY_MOBS: List<BestiaryMobDef> = listOf(
+        // Lava Fishing (Normal & Hotspot)
+        BestiaryMobDef("lord_jawbus", "Lord Jawbus", 15, 3, setOf("ALL", "FISHING", "FISHING_LAVA"), setOf(MagicFindSubMode.LAVA_ALL, MagicFindSubMode.LAVA_NORMAL), listOf("lord jawbus", "jawbus"), Items.MAGMA_BLOCK, "Crimson Isle Lava Fishing"),
+        BestiaryMobDef("thunder", "Thunder", 15, 3, setOf("ALL", "FISHING", "FISHING_LAVA"), setOf(MagicFindSubMode.LAVA_ALL, MagicFindSubMode.LAVA_NORMAL), listOf("thunder"), Items.TRIDENT, "Crimson Isle Lava Fishing"),
+        BestiaryMobDef("plhlegblast", "Plhlegblast", 5, 3, setOf("ALL", "FISHING", "FISHING_LAVA"), setOf(MagicFindSubMode.LAVA_ALL, MagicFindSubMode.LAVA_NORMAL), listOf("plhlegblast"), Items.INK_SAC, "Crimson Isle Plhlegblast Pool"),
+        BestiaryMobDef("fiery_scuttler", "Fiery Scuttler", 15, 3, setOf("ALL", "FISHING", "FISHING_LAVA"), setOf(MagicFindSubMode.LAVA_ALL, MagicFindSubMode.LAVA_HOTSPOT), listOf("fiery scuttler", "scuttler"), Items.BLAZE_POWDER, "Crimson Isle Lava Hotspot"),
+        BestiaryMobDef("ragnarok", "Ragnarok", 15, 3, setOf("ALL", "FISHING", "FISHING_LAVA"), setOf(MagicFindSubMode.LAVA_ALL, MagicFindSubMode.LAVA_HOTSPOT), listOf("ragnarok"), Items.NETHERITE_AXE, "Crimson Isle Lava Hotspot"),
+        BestiaryMobDef("magma_pillar", "Magma Pillar", 15, 3, setOf("ALL", "FISHING", "FISHING_LAVA"), setOf(MagicFindSubMode.LAVA_ALL, MagicFindSubMode.LAVA_HOTSPOT), listOf("magma pillar"), Items.MAGMA_CREAM, "Crimson Isle Lava Hotspot"),
+        // Water Fishing (Jerry, Shark, Spooky & Hotspot)
+        BestiaryMobDef("yeti", "Yeti", 15, 3, setOf("ALL", "FISHING", "FISHING_WATER"), setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_JERRY), listOf("yeti"), Items.SNOW_BLOCK, "Jerry's Workshop Winter Fishing"),
+        BestiaryMobDef("reindrake", "Reindrake", 15, 3, setOf("ALL", "FISHING", "FISHING_WATER"), setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_JERRY), listOf("reindrake"), Items.SPRUCE_SAPLING, "Jerry's Workshop Winter Fishing"),
+        BestiaryMobDef("great_white_shark", "Great White Shark", 15, 3, setOf("ALL", "FISHING", "FISHING_WATER"), setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_SHARK), listOf("great white shark", "great white"), Items.PRISMARINE_SHARD, "Fishing Festival (Marina)"),
+        BestiaryMobDef("grim_reaper", "Grim Reaper", 15, 3, setOf("ALL", "FISHING", "FISHING_WATER"), setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_SPOOKY), listOf("grim reaper"), Items.WITHER_SKELETON_SKULL, "Spooky Festival Fishing"),
+        BestiaryMobDef("phantom_fisher", "Phantom Fisher", 15, 3, setOf("ALL", "FISHING", "FISHING_WATER"), setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_SPOOKY), listOf("phantom fisher"), Items.FISHING_ROD, "Spooky Festival Fishing"),
+        BestiaryMobDef("wiki_tiki", "Wiki Tiki", 15, 3, setOf("ALL", "FISHING", "FISHING_WATER"), setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_HOTSPOT), listOf("wiki tiki"), Items.TOTEM_OF_UNDYING, "Water Hotspot Fishing (Bayou)"),
+        BestiaryMobDef("blue_ringed_octopus", "Blue Ringed Octopus", 15, 3, setOf("ALL", "FISHING", "FISHING_WATER"), setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_HOTSPOT), listOf("blue ringed octopus", "blue-ringed octopus"), Items.INK_SAC, "Water Hotspot Fishing"),
+        BestiaryMobDef("manta_ray", "Manta Ray", 15, 3, setOf("ALL", "FISHING", "FISHING_WATER"), setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_HOTSPOT), listOf("manta ray"), Items.PHANTOM_MEMBRANE, "Water Hotspot Fishing"),
+        // Diana / Mythological
+        BestiaryMobDef("minos_inquisitor", "Minos Inquisitor", 20, 3, setOf("ALL", "DIANA"), emptySet(), listOf("minos inquisitor", "inquisitor"), Items.GOLDEN_HELMET, "Diana Mythological Ritual"),
+        BestiaryMobDef("minos_champion", "Minos Champion", 20, 3, setOf("ALL", "DIANA"), emptySet(), listOf("minos champion"), Items.GOLDEN_CHESTPLATE, "Diana Mythological Ritual"),
+        BestiaryMobDef("minotaur", "Minotaur", 20, 3, setOf("ALL", "DIANA"), emptySet(), listOf("minotaur"), Items.GOLDEN_AXE, "Diana Mythological Ritual"),
+        BestiaryMobDef("gaia_construct", "Gaia Construct", 20, 3, setOf("ALL", "DIANA"), emptySet(), listOf("gaia construct"), Items.IRON_BLOCK, "Diana Mythological Ritual"),
+        // Combat (Ghost Grind)
+        BestiaryMobDef("ghost", "Ghost", 15, 3, setOf("ALL", "COMBAT"), setOf(MagicFindSubMode.COMBAT_ALL, MagicFindSubMode.COMBAT_GHOST), listOf("ghost"), Items.GHAST_TEAR, "Dwarven Mines (The Mist)"),
+    )
+
+    // All 21 Year of the Witch (Alcina) permanent mob-type stews (+1 ✯ Magic Find each)
+    val WITCH_STEWS: List<WitchStewDef> = listOf(
+        WitchStewDef("cremated_cereal", "Cremated Cereal", "Warmed Flakes", "Magmatic", setOf("ALL", "FISHING", "FISHING_LAVA"), setOf(MagicFindSubMode.LAVA_ALL, MagicFindSubMode.LAVA_NORMAL, MagicFindSubMode.LAVA_HOTSPOT), Items.BLAZE_POWDER),
+        WitchStewDef("electronic_elixir", "Electronic Elixir", "Console Panel", "Construct", setOf("ALL", "FISHING", "FISHING_LAVA", "FISHING_WATER", "DIANA"), setOf(MagicFindSubMode.LAVA_ALL, MagicFindSubMode.LAVA_NORMAL, MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_HOTSPOT), Items.REDSTONE),
+        WitchStewDef("effervescent_bouillon", "Effervescent Bouillon", "Pixie Dust", "Elusive", setOf("ALL", "FISHING", "FISHING_LAVA", "FISHING_WATER", "DIANA"), setOf(MagicFindSubMode.LAVA_ALL, MagicFindSubMode.LAVA_NORMAL, MagicFindSubMode.LAVA_HOTSPOT, MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_JERRY, MagicFindSubMode.WATER_SHARK, MagicFindSubMode.WATER_SPOOKY, MagicFindSubMode.WATER_HOTSPOT), Items.GLOWSTONE_DUST),
+        WitchStewDef("flaming_hot_chilli", "Flaming Hot Chilli", "Smoldering Embers", "Infernal", setOf("ALL", "FISHING", "FISHING_LAVA", "COMBAT"), setOf(MagicFindSubMode.LAVA_ALL, MagicFindSubMode.LAVA_NORMAL, MagicFindSubMode.LAVA_HOTSPOT, MagicFindSubMode.COMBAT_ALL, MagicFindSubMode.COMBAT_BLAZE), Items.MAGMA_CREAM),
+        WitchStewDef("waterlice_liquor", "Waterlice Liquor", "Waterbourne Lice", "Aquatic", setOf("ALL", "FISHING", "FISHING_WATER"), setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_JERRY, MagicFindSubMode.WATER_SHARK, MagicFindSubMode.WATER_SPOOKY, MagicFindSubMode.WATER_HOTSPOT), Items.PRISMARINE_CRYSTALS),
+        WitchStewDef("straight_ice_slushie", "Straight Ice Slushie", "Never-Melt Ice", "Frozen", setOf("ALL", "FISHING", "FISHING_WATER"), setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_JERRY), Items.PACKED_ICE),
+        WitchStewDef("mayfly_stew", "Mayfly Stew", "Festering Fly", "Undead", setOf("ALL", "FISHING", "FISHING_WATER", "COMBAT"), setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_SPOOKY, MagicFindSubMode.COMBAT_ALL, MagicFindSubMode.COMBAT_ZOMBIE), Items.ROTTEN_FLESH),
+        WitchStewDef("hopefully_not_human", "Hopefully-not-human Hodgepodge", "Dirty Fingernails", "Humanoid", setOf("ALL", "DIANA"), emptySet(), Items.SUSPICIOUS_STEW),
+        WitchStewDef("frogspawn_chowder", "Frogspawn Chowder", "Frog Legs", "Animal", setOf("ALL", "FISHING", "FISHING_WATER", "DIANA", "COMBAT"), setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_SHARK, MagicFindSubMode.WATER_HOTSPOT, MagicFindSubMode.COMBAT_ALL, MagicFindSubMode.COMBAT_WOLF), Items.RABBIT_STEW),
+        WitchStewDef("spider_eye_soup", "Spider Eye Soup", "Spider Egg", "Arthropod", setOf("ALL", "COMBAT"), setOf(MagicFindSubMode.COMBAT_ALL, MagicFindSubMode.COMBAT_SPIDER), Items.SPIDER_EYE),
+        WitchStewDef("void_porridge", "Void Porridge", "Void Ooze", "Ender", setOf("ALL", "COMBAT"), setOf(MagicFindSubMode.COMBAT_ALL, MagicFindSubMode.COMBAT_EMAN), Items.ENDER_PEARL),
+        WitchStewDef("spellweavers_soup", "Spellweaver's Soup", "Spell Soot", "Arcane", setOf("ALL", "COMBAT"), setOf(MagicFindSubMode.COMBAT_ALL, MagicFindSubMode.COMBAT_GHOST), Items.AMETHYST_SHARD),
+        WitchStewDef("gemstone_goulash", "Gemstone Goulash", "Jawbreaker", "Subterranean", setOf("ALL", "COMBAT"), setOf(MagicFindSubMode.COMBAT_ALL, MagicFindSubMode.COMBAT_GHOST), Items.EMERALD),
+        // Additional All-tab stews (total 21/21)
+        WitchStewDef("smelly_jelly", "Smelly Jelly", "Gelatinous Gloop", "Cubic", setOf("ALL"), emptySet(), Items.SLIME_BALL),
+        WitchStewDef("withering_puree", "Withering Purée", "Brittle Powder", "Wither", setOf("ALL"), emptySet(), Items.WITHER_SKELETON_SKULL),
+        WitchStewDef("dusty_bisque", "Dusty Bisque", "Shield Dust", "Shielded", setOf("ALL"), emptySet(), Items.SHIELD),
+        WitchStewDef("aerodynamic_potpourri", "Aerodynamic Potpourri", "Ruffled Feather", "Airborne", setOf("ALL"), emptySet(), Items.FEATHER),
+        WitchStewDef("bone_broth", "Bone Broth", "Funny Bone", "Skeletal", setOf("ALL"), emptySet(), Items.BONE),
+        WitchStewDef("knockoff_glacite_gumbo", "Knockoff Glacite Gumbo", "Glaciated Brains", "Glacial", setOf("ALL"), emptySet(), Items.BLUE_ICE),
+        WitchStewDef("leafy_lentil_soup", "Leafy Lentil Soup", "Rotted Leaf", "Woodland", setOf("ALL"), emptySet(), Items.OAK_LEAVES),
+        WitchStewDef("insect_casserole", "Insect Casserole", "Crunchy Bug", "Critter", setOf("ALL"), emptySet(), Items.HONEYCOMB),
+    )
+
+    fun computeEffectiveBreakdown(section: MagicFindSection, entries: List<MagicFindEntry>): EffectiveMfBreakdown {
+        val liveMf = MagicFindProfile.live.liveMagicFind?.takeIf { it > 0.0 }
+        val globalEntries = entries.filter { it.loadoutGroup() == MfLoadoutGroup.GLOBAL }
+        val gearEntries = entries.filter { it.loadoutGroup() == MfLoadoutGroup.GEAR }
+        val bestiaryEntries = entries.filter { it.loadoutGroup() == MfLoadoutGroup.BESTIARY }
+        val shardEntries = entries.filter { it.loadoutGroup() == MfLoadoutGroup.SHARDS }
+
+        val checklistGlobalCur = globalEntries.sumOf { it.currentMf }
+        val checklistGlobalMax = globalEntries.sumOf { it.maxMf }
+        val missingGlobalHeadroom = (checklistGlobalMax - checklistGlobalCur).coerceAtLeast(0.0)
+
+        val usingLive = liveMf != null
+        val globalMf = liveMf ?: checklistGlobalCur
+        val globalMax = if (liveMf != null) (liveMf + missingGlobalHeadroom) else checklistGlobalMax
+
+        // Only 1 pet can be active at a time — use peak owned pet in this tab so Effective MF hits 100% cleanly!
+        val petGearEntries = gearEntries.filter { it.category == MagicFindCategory.PETS && it.id.startsWith("pet_") && !it.id.startsWith("pet_item_") }
+        val nonPetGearEntries = gearEntries.filterNot { it in petGearEntries }
+        val petCur = petGearEntries.maxOfOrNull { it.currentMf } ?: 0.0
+        val petMax = petGearEntries.maxOfOrNull { it.maxMf } ?: 0.0
+
+        val gearMf = nonPetGearEntries.sumOf { it.currentMf } + petCur
+        val gearMax = nonPetGearEntries.sumOf { it.maxMf } + petMax
+
+        // You kill one mob family at a time, so effective Bestiary MF is your best scanned mob bonus in this activity
+        val bestiaryMf = bestiaryEntries.maxOfOrNull { it.currentMf } ?: 0.0
+        val bestiaryMax = bestiaryEntries.maxOfOrNull { it.maxMf } ?: 0.0
+
+        // When using live Tab MF, Cinderbat (+5 global MF) is already inside Tab MF — count activity shards cleanly!
+        val effectiveShardList = if (usingLive) {
+            shardEntries.filter { !it.isGlobal }
+        } else {
+            shardEntries
+        }
+        val shardsMf = effectiveShardList.sumOf { it.currentMf }
+        val shardsMax = effectiveShardList.sumOf { it.maxMf }
+
+        // Build concise 1-line Ready Check list (owned-but-inactive gear/pets + inactive temporary buffs)
+        val readyChecks = mutableListOf<String>()
+        for (entry in entries) {
+            entry.inactiveWarning?.let { warn ->
+                if (warn !in readyChecks) readyChecks += warn
+            }
+        }
+        val p = MagicFindProfile.data
+        val now = System.currentTimeMillis()
+        if ((p.flatBonusesScanned || p.centuryCakeExpiresAtMs > 0L) && p.centuryCakeExpiresAtMs <= now) {
+            readyChecks += "Eat Century Cake"
+        }
+        if (p.godPotionActive == false) {
+            readyChecks += "God Potion"
+        }
+        if (p.boosterCookieActive == false) {
+            readyChecks += "Booster Cookie"
+        }
+        val beaconHasTimer = p.beaconPowerExpiresAtMs > 0L
+        val beaconRunning = if (beaconHasTimer) p.beaconPowerExpiresAtMs > now else (p.beaconFuelActive || p.beaconMfFromStats > 0.0)
+        if ((p.beaconScanned || beaconHasTimer) && !beaconRunning) {
+            readyChecks += "Refuel Beacon"
+        }
+
+        return EffectiveMfBreakdown(
+            totalEffective = globalMf + gearMf + bestiaryMf + shardsMf,
+            totalMax = globalMax + gearMax + bestiaryMax + shardsMax,
+            globalMf = globalMf,
+            gearMf = gearMf,
+            bestiaryMf = bestiaryMf,
+            bestiaryApplicable = bestiaryEntries.isNotEmpty(),
+            shardsMf = shardsMf,
+            usingLiveGlobal = usingLive,
+            readyCheckItems = readyChecks.take(4),
+        )
+    }
 
     // Exact Hypixel SkyBlock Attribute Shard costs per level (Levels 1 -> 10)
     private val SHARDS_PER_LEVEL_BY_RARITY = mapOf(
@@ -121,31 +338,63 @@ object MagicFindCatalog {
         return sum
     }
 
-    fun entriesFor(section: MagicFindSection, includeGlobal: Boolean = true): List<MagicFindEntry> {
+    fun entriesFor(
+        section: MagicFindSection,
+        includeGlobal: Boolean = true,
+        subMode: MagicFindSubMode? = null,
+    ): List<MagicFindEntry> {
         val repo = MagicFindRepository.current
         val c = repo.constants
         val profile = MagicFindProfile.data
         val live = MagicFindProfile.live
         val entries = mutableListOf<MagicFindEntry>()
+        val activeSub = subMode?.takeIf { it.section == section } ?: MagicFindSubMode.defaultFor(section)
+        val isSlayerSub = activeSub in setOf(
+            MagicFindSubMode.COMBAT_ALL,
+            MagicFindSubMode.COMBAT_ZOMBIE,
+            MagicFindSubMode.COMBAT_SPIDER,
+            MagicFindSubMode.COMBAT_WOLF,
+            MagicFindSubMode.COMBAT_EMAN,
+            MagicFindSubMode.COMBAT_BLAZE,
+        )
+        val isGhostSub = activeSub in setOf(MagicFindSubMode.COMBAT_ALL, MagicFindSubMode.COMBAT_GHOST)
 
-        // ─── SHARDS (100% driven by data/magic_find.json) ────────────────────────
+        // ─── SHARDS (100% driven by data/magic_find.json, filtered cleanly by sub-mode!) ──
         for (shard in repo.shards) {
             if (section.id !in shard.sections) continue
+            if (activeSub != null && !shardMatchesSubMode(shard.id, activeSub)) continue
             entries += buildShardEntry(shard, profile)
+        }
+
+        // ─── BESTIARY (/be — +3 ✯ per tier up to each mob's real max!) ───────────
+        for (mob in BESTIARY_MOBS) {
+            if (section.id !in mob.sections) continue
+            if (activeSub != null && mob.subModes.isNotEmpty() && activeSub !in mob.subModes) continue
+            entries += buildBestiaryEntry(mob, profile)
+        }
+
+        // ─── YEAR OF THE WITCH STEWS (Alcina — permanent +1 ✯ per mob type!) ─────
+        for (stew in WITCH_STEWS) {
+            if (section.id !in stew.sections) continue
+            if (activeSub != null && stew.subModes.isNotEmpty() && activeSub !in stew.subModes) continue
+            entries += buildWitchStewEntry(stew, profile)
         }
 
         // ─── BEACON (+0.5–3 ✯ in 0.27.3 + live Power Remaining countdown) ───────
         entries += buildBeaconEntry(profile, c)
 
-        // ─── GEAR & ENCHANTS (Looting I–VII = +2.5–25 ✯ in 0.27.3) ───────────────
+        // ─── GEAR & ENCHANTS (Looting I–VII = +2.5–25 ✯ in 0.27.3 + Ownership Memory) ──
         if (section in setOf(MagicFindSection.ALL, MagicFindSection.FISHING, MagicFindSection.FISHING_LAVA)) {
+            val useOwnedLavaRod = live.lavaRodName.isBlank() && profile.ownedLavaRodName.isNotBlank()
+            val lavaName = if (live.lavaRodName.isNotBlank()) live.lavaRodName else profile.ownedLavaRodName
+            val lavaLooting = max(live.lavaRodLooting, profile.ownedLavaRodLooting)
             entries += buildRodLootingEntry(
                 id = "lava_rod_looting",
                 name = "Lava Rod — Looting",
-                rodName = live.lavaRodName,
-                lootingLevel = live.lavaRodLooting,
+                rodName = lavaName,
+                lootingLevel = lavaLooting,
                 expectedRodHint = "Magma / Inferno / Hellfire Rod",
-                scanned = live.scanned,
+                scanned = live.scanned || profile.ownedLavaRodName.isNotBlank(),
                 c = c,
                 icon = MagicFindIcons.resolve(
                     "lava_rod_looting",
@@ -153,18 +402,22 @@ object MagicFindCatalog {
                     "HELLFIRE_ROD",
                     "hypixel_skyblock:item/fishing/rod/hellfire_rod",
                 ),
+                inactiveWarning = if (useOwnedLavaRod) "Grab Lava Rod" else null,
             )
-            entries += buildMagmaLordEntry(live, c)
+            entries += buildMagmaLordEntry(live, profile, c)
         }
 
         if (section in setOf(MagicFindSection.ALL, MagicFindSection.FISHING, MagicFindSection.FISHING_WATER)) {
+            val useOwnedWaterRod = live.waterRodName.isBlank() && profile.ownedWaterRodName.isNotBlank()
+            val waterName = if (live.waterRodName.isNotBlank()) live.waterRodName else profile.ownedWaterRodName
+            val waterLooting = max(live.waterRodLooting, profile.ownedWaterRodLooting)
             entries += buildRodLootingEntry(
                 id = "water_rod_looting",
                 name = "Water Rod — Looting",
-                rodName = live.waterRodName,
-                lootingLevel = live.waterRodLooting,
+                rodName = waterName,
+                lootingLevel = waterLooting,
                 expectedRodHint = "Rod of the Sea / Yeti / Auger / Phantom Rod",
-                scanned = live.scanned,
+                scanned = live.scanned || profile.ownedWaterRodName.isNotBlank(),
                 c = c,
                 icon = MagicFindIcons.resolve(
                     "water_rod_looting",
@@ -172,19 +425,20 @@ object MagicFindCatalog {
                     "ROD_OF_THE_SEA",
                     "hypixel_skyblock:item/fishing/rod/rod_of_the_sea",
                 ),
+                inactiveWarning = if (useOwnedWaterRod) "Grab Water Rod" else null,
             )
         }
 
         if (section in setOf(MagicFindSection.ALL, MagicFindSection.FISHING, MagicFindSection.FISHING_LAVA, MagicFindSection.FISHING_WATER)) {
-            entries += buildBobbinTimeEntry(live, c)
+            entries += buildBobbinTimeEntry(live, profile, c)
         }
 
         if (section in setOf(MagicFindSection.ALL, MagicFindSection.COMBAT, MagicFindSection.DIANA)) {
-            entries += buildWeaponLootingEntry(section, live, c)
+            entries += buildWeaponLootingEntry(section, live, profile, c)
         }
 
         if (section in setOf(MagicFindSection.ALL, MagicFindSection.DIANA)) {
-            entries += buildDaedalusEntry(live)
+            entries += buildDaedalusEntry(live, profile)
             entries += buildCrownOfAvariceEntry(live, profile)
             entries += buildManualGearEntry(
                 id = "diana_golden_fleece",
@@ -205,7 +459,7 @@ object MagicFindCatalog {
                 profile = profile,
             )
             // Only show Sword of Revelations if you don't already own the superior Daedalus Blade!
-            if (!live.hasDaedalusBlade) {
+            if (!live.hasDaedalusBlade && !profile.ownedDaedalus) {
                 entries += buildManualGearEntry(
                     id = "diana_sword_revelations",
                     name = "Sword of Revelations",
@@ -227,8 +481,10 @@ object MagicFindCatalog {
             }
         }
 
-        if (section in setOf(MagicFindSection.ALL, MagicFindSection.COMBAT)) {
-            entries += buildHabaneroEntry(live, c)
+        if (section == MagicFindSection.ALL || (section == MagicFindSection.COMBAT && isSlayerSub)) {
+            entries += buildHabaneroEntry(live, profile, c)
+        }
+        if (section == MagicFindSection.ALL || (section == MagicFindSection.COMBAT && (activeSub == MagicFindSubMode.COMBAT_ALL || activeSub == MagicFindSubMode.COMBAT_SPIDER))) {
             entries += buildManualGearEntry(
                 id = "combat_shriveled_bracelet",
                 name = "Shriveled Bracelet",
@@ -248,17 +504,23 @@ object MagicFindCatalog {
                 profile = profile,
             )
         }
+        if (section == MagicFindSection.ALL || (section == MagicFindSection.COMBAT && isGhostSub)) {
+            entries += buildSorrowArmorEntry(live, profile)
+        }
 
         // ─── ACCESSORIES (Real 0.27.3 MF accessory lines from data/magic_find.json) ─
         for (line in repo.accessoryLines) {
             if (section.id !in line.sections) continue
+            if (activeSub != null && !accessoryMatchesSubMode(line.id, activeSub)) continue
             entries += buildAccessoryLineEntry(line, profile)
         }
 
-        // ─── PETS ────────────────────────────────────────────────────────────────
+        // ─── PETS (Ownership = 100%, with subtle Inactive tag when another pet is active!) ─
         entries += buildPetScoreEntry(profile, c)
 
-        if (section in setOf(MagicFindSection.ALL, MagicFindSection.FISHING, MagicFindSection.FISHING_WATER)) {
+        if (section in setOf(MagicFindSection.ALL, MagicFindSection.FISHING) ||
+            (section == MagicFindSection.FISHING_WATER && activeSub in setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_JERRY))
+        ) {
             entries += buildOwnedPetEntry(
                 id = "pet_baby_yeti",
                 displayName = "Baby Yeti Pet",
@@ -269,7 +531,12 @@ object MagicFindCatalog {
                 ahItemIds = listOf("PET-BABY_YETI-LEGENDARY", "PET-BABY_YETI-EPIC"),
                 ironmanGuide = "Kill Yeti (Jerry's Workshop Winter Fishing)",
                 profile = profile,
+                live = live,
             )
+        }
+        if (section in setOf(MagicFindSection.ALL, MagicFindSection.FISHING) ||
+            (section == MagicFindSection.FISHING_WATER && activeSub in setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_SHARK))
+        ) {
             entries += buildOwnedPetEntry(
                 id = "pet_megalodon",
                 displayName = "Megalodon Pet",
@@ -280,6 +547,7 @@ object MagicFindCatalog {
                 ahItemIds = listOf("PET-MEGALODON-LEGENDARY", "PET-MEGALODON-EPIC"),
                 ironmanGuide = "Kill Great White / Tiger Sharks (Fishing Festival)",
                 profile = profile,
+                live = live,
             )
         }
         if (section in setOf(MagicFindSection.ALL, MagicFindSection.DIANA)) {
@@ -293,6 +561,7 @@ object MagicFindCatalog {
                 ahItemIds = listOf("PET-GRIFFIN-LEGENDARY", "PET-GRIFFIN-EPIC"),
                 ironmanGuide = "Buy Common from Diana & upgrade via Mythological Ritual",
                 profile = profile,
+                live = live,
             )
             entries += buildManualProfileToggle(
                 id = "pet_item_four_eyed_fish",
@@ -308,7 +577,7 @@ object MagicFindCatalog {
                 profile = profile,
             )
         }
-        if (section in setOf(MagicFindSection.ALL, MagicFindSection.COMBAT)) {
+        if (section == MagicFindSection.ALL || (section == MagicFindSection.COMBAT && activeSub == MagicFindSubMode.COMBAT_ALL)) {
             entries += buildOwnedPetEntry(
                 id = "pet_mole",
                 displayName = "Mole Pet",
@@ -319,6 +588,7 @@ object MagicFindCatalog {
                 ahItemIds = listOf("PET-MOLE-LEGENDARY", "PET-MOLE-EPIC"),
                 ironmanGuide = "Crystal Hollows Treasure Chests / Nucleus",
                 profile = profile,
+                live = live,
             )
         }
 
@@ -339,26 +609,8 @@ object MagicFindCatalog {
             ironmanGuide = "Event / Carnival consumable",
             profile = profile,
         )
-        entries += buildManualProfileToggle(
-            id = "consumable_shuriken",
-            name = "Extremely Real Shuriken",
-            category = MagicFindCategory.CONSUMABLES,
-            maxMf = c.extremelyRealShurikenMf,
-            description = "+5 ✯ (not shown in /stats menu)",
-            isGlobal = true,
-            icon = MagicFindIcons.resolve(
-                "consumable_shuriken",
-                Items.NETHER_STAR,
-                "FAKE_SHURIKEN",
-                "hypixel_skyblock:item/island_relevant/rift/weapons/time_shuriken",
-            ),
-            bzSearchQuery = "Shuriken",
-            bzProductIds = listOf("FAKE_SHURIKEN"),
-            ahItemIds = listOf("FAKE_SHURIKEN"),
-            ironmanGuide = "Rift Transferable (Sun Gecko / Rift)",
-            profile = profile,
-        )
-        if (section in setOf(MagicFindSection.ALL, MagicFindSection.COMBAT)) {
+        entries += buildShurikenEntry(live, profile, c)
+        if (section == MagicFindSection.ALL || (section == MagicFindSection.COMBAT && isSlayerSub)) {
             entries += buildManualProfileToggle(
                 id = "consumable_wolf_fur_mixin",
                 name = "Wolf Fur Mixin",
@@ -374,30 +626,34 @@ object MagicFindCatalog {
                 profile = profile,
             )
         }
-        if (section in setOf(MagicFindSection.ALL, MagicFindSection.FISHING, MagicFindSection.FISHING_WATER)) {
-            entries += buildManualProfileToggle(
+        if (section in setOf(MagicFindSection.ALL, MagicFindSection.FISHING) ||
+            (section == MagicFindSection.FISHING_WATER && activeSub in setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_SHARK))
+        ) {
+            entries += buildDougPerkEntry(
                 id = "doug_denture_collector",
                 name = "Doug's Denture Collector",
-                category = MagicFindCategory.CONSUMABLES,
-                maxMf = 3.0,
-                description = "Events Shop perk (+1–3 ✯ on Sharks)",
-                isGlobal = false,
-                icon = MagicFindIcons.resolve("doug_denture_collector", Items.PRISMARINE_SHARD),
-                ironmanGuide = "Events Shop (Doug — Fishing Festival)",
-                profile = profile,
+                condition = "Sharks",
+                level = profile.dougDentureLevel,
+                fallbackItem = Items.PRISMARINE_SHARD,
+                ironmanGuide = "Events / Carnival Shop (Doug — Fishing Festival)",
+                onCycle = {
+                    profile.dougDentureLevel = if (profile.dougDentureLevel >= 3) 0 else profile.dougDentureLevel.coerceAtLeast(0) + 1
+                    MagicFindProfile.save()
+                },
             )
         }
         if (section in setOf(MagicFindSection.ALL, MagicFindSection.DIANA)) {
-            entries += buildManualProfileToggle(
+            entries += buildDougPerkEntry(
                 id = "doug_dianas_favor",
                 name = "Doug's Diana's Favor",
-                category = MagicFindCategory.CONSUMABLES,
-                maxMf = 3.0,
-                description = "Events Shop perk (+1–3 ✯ on Mythological)",
-                isGlobal = false,
-                icon = MagicFindIcons.resolve("doug_dianas_favor", Items.GOLD_INGOT),
-                ironmanGuide = "Events Shop (Doug — Diana Ritual)",
-                profile = profile,
+                condition = "Mythological",
+                level = profile.dougDianaLevel,
+                fallbackItem = Items.GOLD_INGOT,
+                ironmanGuide = "Events / Carnival Shop (Doug — Diana Ritual)",
+                onCycle = {
+                    profile.dougDianaLevel = if (profile.dougDianaLevel >= 3) 0 else profile.dougDianaLevel.coerceAtLeast(0) + 1
+                    MagicFindProfile.save()
+                },
             )
         }
 
@@ -437,6 +693,248 @@ object MagicFindCatalog {
         } else {
             entries.filter { !it.isGlobal }
         }
+    }
+
+    private fun shardMatchesSubMode(shardId: String, subMode: MagicFindSubMode): Boolean = when (shardId) {
+        "cinderbat" -> true
+        "giant_isopod" -> subMode in setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_JERRY, MagicFindSubMode.WATER_SHARK, MagicFindSubMode.WATER_SPOOKY, MagicFindSubMode.WATER_HOTSPOT)
+        "lava_flame" -> subMode in setOf(MagicFindSubMode.LAVA_ALL, MagicFindSubMode.LAVA_NORMAL, MagicFindSubMode.LAVA_HOTSPOT)
+        "giant_water_bug" -> subMode in setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_JERRY, MagicFindSubMode.WATER_SHARK, MagicFindSubMode.WATER_SPOOKY, MagicFindSubMode.WATER_HOTSPOT)
+        "billygoat" -> subMode in setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_JERRY)
+        "drowned" -> subMode in setOf(MagicFindSubMode.COMBAT_ALL, MagicFindSubMode.COMBAT_ZOMBIE, MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_SPOOKY)
+        "black_widow" -> subMode in setOf(MagicFindSubMode.COMBAT_ALL, MagicFindSubMode.COMBAT_SPIDER)
+        "wild_hog" -> subMode in setOf(MagicFindSubMode.COMBAT_ALL, MagicFindSubMode.COMBAT_WOLF, MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_SHARK, MagicFindSubMode.WATER_HOTSPOT)
+        "chuckwalla" -> subMode in setOf(MagicFindSubMode.COMBAT_ALL, MagicFindSubMode.COMBAT_GHOST)
+        "hideonwall" -> subMode in setOf(MagicFindSubMode.COMBAT_ALL, MagicFindSubMode.COMBAT_GHOST)
+        "hideyho" -> subMode in setOf(
+            MagicFindSubMode.LAVA_ALL, MagicFindSubMode.LAVA_NORMAL, MagicFindSubMode.LAVA_HOTSPOT,
+            MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_JERRY, MagicFindSubMode.WATER_SHARK, MagicFindSubMode.WATER_SPOOKY, MagicFindSubMode.WATER_HOTSPOT,
+            MagicFindSubMode.COMBAT_ALL,
+        )
+        "wiki_tiki" -> subMode in setOf(
+            MagicFindSubMode.LAVA_ALL, MagicFindSubMode.LAVA_NORMAL,
+            MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_HOTSPOT,
+            MagicFindSubMode.COMBAT_ALL,
+        )
+        "hivethief", "parakeet", "hewver", "hideonfloor", "silkbreeze" -> subMode == MagicFindSubMode.COMBAT_ALL
+        else -> true
+    }
+
+    private fun accessoryMatchesSubMode(lineId: String, subMode: MagicFindSubMode): Boolean = when (lineId) {
+        "shark_tooth_line" -> subMode in setOf(MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_SHARK)
+        "animal_grimoire_line" -> subMode in setOf(MagicFindSubMode.COMBAT_ALL, MagicFindSubMode.COMBAT_WOLF, MagicFindSubMode.WATER_ALL, MagicFindSubMode.WATER_SHARK, MagicFindSubMode.WATER_HOTSPOT)
+        else -> true
+    }
+
+    private fun buildBestiaryEntry(mob: BestiaryMobDef, profile: MagicFindProfileData): MagicFindEntry {
+        val icon = MagicFindIcons.resolve("be_${mob.id}", mob.fallbackItem)
+        val scannedMf = profile.bestiaryTiers[mob.id]
+        val manual = profile.manualOverrides["be_${mob.id}"] == true
+        val maxMfInt = profile.bestiaryMaxMf[mob.id] ?: (mob.maxTier * mob.mfPerTier)
+        val maxMf = maxMfInt.toDouble()
+
+        val curMfInt = when {
+            scannedMf != null -> scannedMf.coerceIn(0, maxMfInt)
+            manual -> maxMfInt
+            else -> 0
+        }
+        val tierApprox = curMfInt / mob.mfPerTier
+        val maxTierApprox = maxMfInt / mob.mfPerTier
+        val status = when {
+            scannedMf == null && !manual -> CheckStatus.UNSCANNED
+            curMfInt >= maxMfInt -> CheckStatus.OBTAINED
+            curMfInt > 0 -> CheckStatus.UPGRADEABLE
+            else -> CheckStatus.MISSING
+        }
+        val detail = when (status) {
+            CheckStatus.OBTAINED -> if (scannedMf != null) {
+                "Bestiary Tier $tierApprox/$maxTierApprox MAX! (+$curMfInt ✯ vs ${mob.name})"
+            } else {
+                "Marked maxed manually — open /be to auto-scan"
+            }
+            CheckStatus.UPGRADEABLE -> "Bestiary Tier $tierApprox/$maxTierApprox (+$curMfInt / +$maxMfInt ✯) — ${mob.locationHint}"
+            CheckStatus.MISSING -> "Bestiary Tier 0/$maxTierApprox — kill ${mob.name} (${mob.locationHint})"
+            CheckStatus.UNSCANNED -> "Open /be page for ${mob.name} to auto-scan (${mob.locationHint})"
+        }
+        return MagicFindEntry(
+            id = "be_${mob.id}",
+            name = "${mob.name} Bestiary",
+            category = MagicFindCategory.BESTIARY,
+            status = status,
+            detail = detail,
+            bonusText = "$curMfInt / $maxMfInt ✯",
+            currentMf = curMfInt.toDouble(),
+            maxMf = maxMf,
+            isGlobal = false,
+            icon = icon,
+            clickableHint = "Left-click: open /be  |  Right-click: toggle maxed",
+            onClick = {
+                val client = Minecraft.getInstance()
+                client.gui.setScreen(null)
+                client.connection?.sendCommand("be")
+            },
+            onRightClick = { toggleManual("be_${mob.id}") },
+            ironmanGuide = "Grind ${mob.name} Bestiary kills (${mob.locationHint})",
+        )
+    }
+
+    private fun buildWitchStewEntry(stew: WitchStewDef, profile: MagicFindProfileData): MagicFindEntry {
+        val icon = MagicFindIcons.resolve("witch_${stew.id}", stew.fallbackItem)
+        val consumed = stew.id in profile.consumedWitchStews || profile.manualOverrides["witch_${stew.id}"] == true
+        val status = when {
+            consumed -> CheckStatus.OBTAINED
+            profile.witchStewsScanned -> CheckStatus.MISSING
+            else -> CheckStatus.UNSCANNED
+        }
+        val cur = if (consumed) 1.0 else 0.0
+        val detail = when {
+            consumed -> "Consumed! Permanent +1 ✯ on ${stew.mobType} mobs (Year of the Witch)"
+            else -> "Trade 64x ${stew.ingredient} to Alcina for permanent +1 ✯ on ${stew.mobType} mobs"
+        }
+        return MagicFindEntry(
+            id = "witch_${stew.id}",
+            name = "${stew.name} (${stew.mobType})",
+            category = MagicFindCategory.WITCH_STEWS,
+            status = status,
+            detail = detail,
+            bonusText = "${formatMf(cur)} / 1 ✯",
+            currentMf = cur,
+            maxMf = 1.0,
+            isGlobal = false,
+            icon = icon,
+            clickableHint = if (!consumed) {
+                "Left-click: /bz ${stew.ingredient} (copies 64)  |  Right-click: mark consumed"
+            } else {
+                "Right-click to unmark"
+            },
+            onClick = if (!consumed) ({ openBazaarSearch(stew.ingredient, 64) }) else null,
+            onRightClick = {
+                if (stew.id in profile.consumedWitchStews) {
+                    profile.consumedWitchStews.remove(stew.id)
+                    profile.manualOverrides["witch_${stew.id}"] = false
+                } else {
+                    profile.consumedWitchStews.add(stew.id)
+                    profile.manualOverrides["witch_${stew.id}"] = true
+                }
+                MagicFindProfile.save()
+            },
+            ironmanGuide = "Farm 64x ${stew.ingredient} during Year of the Witch (Alcina)",
+        )
+    }
+
+    private fun buildSorrowArmorEntry(live: LiveGearSnapshot, profile: MagicFindProfileData): MagicFindEntry {
+        val icon = MagicFindIcons.resolve("combat_sorrow_armor", Items.CHAINMAIL_CHESTPLATE, "SORROW_CHESTPLATE")
+        val ownedPieces = max(live.sorrowPieces, profile.ownedSorrowPieces).coerceIn(0, 4)
+        val curMf = ownedPieces * 5.0
+        val maxMf = 20.0
+        val status = when {
+            !live.scanned && ownedPieces == 0 -> CheckStatus.UNSCANNED
+            ownedPieces >= 4 -> CheckStatus.OBTAINED
+            ownedPieces > 0 -> CheckStatus.UPGRADEABLE
+            else -> CheckStatus.MISSING
+        }
+        val notWorn = ownedPieces > 0 && live.sorrowPieces < ownedPieces
+        val detail = when (status) {
+            CheckStatus.OBTAINED -> if (notWorn) "4/4 Sorrow Armor owned (+20 ✯) — currently not equipped" else "Full 4/4 Sorrow Armor equipped (+20 ✯)"
+            CheckStatus.UPGRADEABLE -> "$ownedPieces/4 Sorrow Armor (+5 ✯ per piece)"
+            CheckStatus.MISSING -> "Equip Sorrow Armor for Ghost Grinding (+5 ✯ per piece, +20 ✯ full set)"
+            CheckStatus.UNSCANNED -> "Join a world or open Wardrobe to scan Sorrow Armor"
+        }
+        val needMore = status != CheckStatus.OBTAINED
+        return MagicFindEntry(
+            id = "combat_sorrow_armor",
+            name = "Sorrow Armor",
+            category = MagicFindCategory.GEAR,
+            status = status,
+            detail = detail,
+            bonusText = "${formatMf(curMf)} / ${formatMf(maxMf)} ✯",
+            currentMf = curMf,
+            maxMf = maxMf,
+            isGlobal = false,
+            icon = icon,
+            clickableHint = if (needMore) "Click to search /ahs Sorrow" else null,
+            onClick = if (needMore) ({ openAuctionSearch("Sorrow") }) else null,
+            ahItemIds = listOf("SORROW_HELMET", "SORROW_CHESTPLATE"),
+            upgradeQuantity = (4 - ownedPieces).coerceAtLeast(1),
+            ironmanGuide = "Craft from Sorrow dropped by Ghosts (Dwarven Mines)",
+            inactiveWarning = if (notWorn) "Equip Sorrow Armor" else null,
+        )
+    }
+
+    private fun buildShurikenEntry(live: LiveGearSnapshot, profile: MagicFindProfileData, c: MagicFindConstants): MagicFindEntry {
+        val icon = MagicFindIcons.resolve(
+            "consumable_shuriken",
+            Items.NETHER_STAR,
+            "FAKE_SHURIKEN",
+            "hypixel_skyblock:item/island_relevant/rift/weapons/time_shuriken",
+        )
+        val inInv = live.shurikenCount > 0
+        val manual = profile.manualOverrides["consumable_shuriken"] == true
+        val ok = inInv || manual
+        val cur = if (ok) c.extremelyRealShurikenMf else 0.0
+        val detail = when {
+            inInv -> "Detected in inventory (x${live.shurikenCount}) — +${formatMf(c.extremelyRealShurikenMf)} ✯"
+            manual -> "Marked obtained manually (+${formatMf(c.extremelyRealShurikenMf)} ✯)"
+            else -> "Not in inventory — click to buy on /bz (+${formatMf(c.extremelyRealShurikenMf)} ✯)"
+        }
+        return MagicFindEntry(
+            id = "consumable_shuriken",
+            name = "Extremely Real Shuriken",
+            category = MagicFindCategory.CONSUMABLES,
+            status = if (ok) CheckStatus.OBTAINED else CheckStatus.MISSING,
+            detail = detail,
+            bonusText = "${formatMf(cur)} / ${formatMf(c.extremelyRealShurikenMf)} ✯",
+            currentMf = cur,
+            maxMf = c.extremelyRealShurikenMf,
+            isGlobal = true,
+            icon = icon,
+            clickableHint = "Left-click: /bz Extremely Real Shuriken (buy more)  |  Right-click: toggle manual",
+            onClick = { openBazaarSearch("Extremely Real Shuriken") },
+            onRightClick = { toggleManual("consumable_shuriken") },
+            bzProductIds = listOf("FAKE_SHURIKEN"),
+            ahItemIds = listOf("FAKE_SHURIKEN"),
+            ironmanGuide = "Rift Transferable (Sun Gecko / Rift)",
+        )
+    }
+
+    private fun buildDougPerkEntry(
+        id: String,
+        name: String,
+        condition: String,
+        level: Int,
+        fallbackItem: net.minecraft.world.item.Item,
+        ironmanGuide: String,
+        onCycle: () -> Unit,
+    ): MagicFindEntry {
+        val icon = MagicFindIcons.resolve(id, fallbackItem)
+        val max = 3
+        val cur = level.coerceIn(0, max).toDouble()
+        val status = when {
+            level < 0 -> CheckStatus.UNSCANNED
+            level >= max -> CheckStatus.OBTAINED
+            level > 0 -> CheckStatus.UPGRADEABLE
+            else -> CheckStatus.MISSING
+        }
+        val detail = when {
+            level < 0 -> "Open Doug's Events / Carnival Shop to scan (or click to set 0–$max)"
+            level >= max -> "Level $max/$max MAXED (+$max ✯ on $condition) — click to adjust"
+            else -> "Level $level/$max (+$level / +$max ✯ on $condition) — click to adjust"
+        }
+        return MagicFindEntry(
+            id = id,
+            name = name,
+            category = MagicFindCategory.CONSUMABLES,
+            status = status,
+            detail = detail,
+            bonusText = "${formatMf(cur)} / $max ✯",
+            currentMf = cur,
+            maxMf = max.toDouble(),
+            isGlobal = false,
+            icon = icon,
+            clickableHint = "Click to cycle level 0–$max (auto-scans at Doug's Shop)",
+            onClick = onCycle,
+            ironmanGuide = ironmanGuide,
+        )
     }
 
     private fun buildShardEntry(shard: ShardDef, profile: MagicFindProfileData): MagicFindEntry {
@@ -631,6 +1129,7 @@ object MagicFindCatalog {
         scanned: Boolean,
         c: MagicFindConstants,
         icon: ItemStack,
+        inactiveWarning: String? = null,
     ): MagicFindEntry {
         val maxLvl = c.lootingMaxLevel
         val maxMf = lootingMf(maxLvl, c)
@@ -699,12 +1198,14 @@ object MagicFindCatalog {
             onClick = if (canUpgrade) ({ openBazaarSearch("Looting") }) else null,
             bzProductIds = lootingBz,
             ironmanGuide = "Experiments / Dark Auction / Rare Mob Drops",
+            inactiveWarning = inactiveWarning,
         )
     }
 
     private fun buildWeaponLootingEntry(
         section: MagicFindSection,
         live: LiveGearSnapshot,
+        profile: MagicFindProfileData,
         c: MagicFindConstants,
     ): MagicFindEntry {
         val icon = MagicFindIcons.resolve(
@@ -715,17 +1216,20 @@ object MagicFindCatalog {
         )
         val maxLvl = c.lootingMaxLevel
         val maxMf = lootingMf(maxLvl, c)
-        val useDiana = section == MagicFindSection.DIANA && live.hasDaedalusBlade
-        val weaponName = if (useDiana) live.daedalusName else live.combatWeaponName
-        val looting = if (useDiana) live.daedalusLooting else live.combatLooting
+        val useDiana = section == MagicFindSection.DIANA && (live.hasDaedalusBlade || profile.ownedDaedalus)
+        val liveName = if (useDiana) live.daedalusName else live.combatWeaponName
+        val ownedName = if (useDiana) profile.ownedDaedalusName else profile.ownedCombatWeaponName
+        val weaponName = liveName.ifBlank { ownedName }
+        val looting = if (useDiana) max(live.daedalusLooting, profile.ownedDaedalusLooting) else max(live.combatLooting, profile.ownedCombatLooting)
         val level = max(0, looting)
         val curMf = lootingMf(level, c)
         val status = when {
-            !live.scanned -> CheckStatus.UNSCANNED
+            !live.scanned && weaponName.isBlank() -> CheckStatus.UNSCANNED
             weaponName.isBlank() || level <= 0 -> CheckStatus.MISSING
             level >= maxLvl -> CheckStatus.OBTAINED
             else -> CheckStatus.UPGRADEABLE
         }
+        val notCarried = weaponName.isNotBlank() && liveName.isBlank() && live.scanned
         val detail = when (status) {
             CheckStatus.OBTAINED -> "$weaponName — Looting ${roman(level)} (Maxed!)"
             CheckStatus.UPGRADEABLE -> "$weaponName — Looting ${roman(level)} (upgradeable to Looting ${roman(maxLvl)})"
@@ -753,24 +1257,27 @@ object MagicFindCatalog {
             onClick = if (canUpgrade) ({ openBazaarSearch("Looting") }) else null,
             bzProductIds = lootingBz,
             ironmanGuide = "Experiments / Dark Auction / Rare Mob Drops",
+            inactiveWarning = if (notCarried) "Grab Weapon" else null,
         )
     }
 
-    private fun buildMagmaLordEntry(live: LiveGearSnapshot, c: MagicFindConstants): MagicFindEntry {
+    private fun buildMagmaLordEntry(live: LiveGearSnapshot, profile: MagicFindProfileData, c: MagicFindConstants): MagicFindEntry {
         val icon = MagicFindIcons.resolve("armor_magma_lord", Items.NETHERITE_CHESTPLATE, "MAGMA_LORD_CHESTPLATE")
-        val curMf = live.magmaLordPieces * c.magmaLordMfPerPiece
+        val ownedPieces = max(live.magmaLordPieces, profile.ownedMagmaLordPieces).coerceIn(0, 4)
+        val curMf = ownedPieces * c.magmaLordMfPerPiece
         val maxMf = 4 * c.magmaLordMfPerPiece
         val status = when {
-            !live.scanned -> CheckStatus.UNSCANNED
-            live.magmaLordPieces >= 4 -> CheckStatus.OBTAINED
-            live.magmaLordPieces > 0 -> CheckStatus.UPGRADEABLE
+            !live.scanned && ownedPieces == 0 -> CheckStatus.UNSCANNED
+            ownedPieces >= 4 -> CheckStatus.OBTAINED
+            ownedPieces > 0 -> CheckStatus.UPGRADEABLE
             else -> CheckStatus.MISSING
         }
+        val notWorn = ownedPieces > 0 && live.magmaLordPieces < ownedPieces && live.scanned
         val detail = when (status) {
-            CheckStatus.OBTAINED -> "Full 4/4 Magma Lord Armor equipped (+10 ✯ Lava SC)"
-            CheckStatus.UPGRADEABLE -> "${live.magmaLordPieces}/4 Magma Lord equipped (+2.5 ✯ per piece on Lava SC)"
+            CheckStatus.OBTAINED -> if (notWorn) "4/4 Magma Lord owned (+10 ✯ Lava SC) — currently not equipped" else "Full 4/4 Magma Lord Armor equipped (+10 ✯ Lava SC)"
+            CheckStatus.UPGRADEABLE -> "$ownedPieces/4 Magma Lord owned (+2.5 ✯ per piece on Lava SC)"
             CheckStatus.MISSING -> "Equip Magma Lord Armor (+2.5–10 ✯ on Lava Sea Creatures)"
-            CheckStatus.UNSCANNED -> "Join a world to scan equipped armor"
+            CheckStatus.UNSCANNED -> "Join a world or open Wardrobe to scan Magma Lord"
         }
         val needMore = status != CheckStatus.OBTAINED
         return MagicFindEntry(
@@ -787,26 +1294,33 @@ object MagicFindCatalog {
             clickableHint = if (needMore) "Click to search /ahs Magma Lord" else null,
             onClick = if (needMore) ({ openAuctionSearch("Magma Lord") }) else null,
             ahItemIds = listOf("MAGMA_LORD_HELMET", "MAGMA_LORD_CHESTPLATE"),
-            upgradeQuantity = (4 - live.magmaLordPieces).coerceAtLeast(1),
+            upgradeQuantity = (4 - ownedPieces).coerceAtLeast(1),
             ironmanGuide = "Kill Lord Jawbus (Lava Fishing 45+)",
+            inactiveWarning = if (notWorn) "Equip Magma Lord" else null,
         )
     }
 
-    private fun buildBobbinTimeEntry(live: LiveGearSnapshot, c: MagicFindConstants): MagicFindEntry {
+    private fun buildBobbinTimeEntry(live: LiveGearSnapshot, profile: MagicFindProfileData, c: MagicFindConstants): MagicFindEntry {
         val icon = MagicFindIcons.resolve("armor_bobbin_time", Items.ENCHANTED_BOOK, "ENCHANTED_BOOK")
         val maxMf = c.bobbinTimeMaxMf
-        val curMf = (live.bobbinTimePieces * (live.bobbinTimeMaxTier.coerceIn(0, 5))).toDouble().coerceAtMost(maxMf)
+        val useOwned = profile.ownedBobbinPieces > live.bobbinTimePieces ||
+            (profile.ownedBobbinPieces == live.bobbinTimePieces && profile.ownedBobbinMaxTier > live.bobbinTimeMaxTier)
+        val pieces = if (useOwned) profile.ownedBobbinPieces else live.bobbinTimePieces
+        val minTier = if (useOwned) profile.ownedBobbinMinTier else live.bobbinTimeMinTier
+        val maxTier = if (useOwned) profile.ownedBobbinMaxTier else live.bobbinTimeMaxTier
+        val curMf = (pieces * (maxTier.coerceIn(0, 5))).toDouble().coerceAtMost(maxMf)
         val status = when {
-            !live.scanned -> CheckStatus.UNSCANNED
-            live.bobbinTimePieces >= 4 && live.bobbinTimeMinTier >= 5 -> CheckStatus.OBTAINED
-            live.bobbinTimePieces > 0 -> CheckStatus.UPGRADEABLE
+            !live.scanned && pieces == 0 -> CheckStatus.UNSCANNED
+            pieces >= 4 && minTier >= 5 -> CheckStatus.OBTAINED
+            pieces > 0 -> CheckStatus.UPGRADEABLE
             else -> CheckStatus.MISSING
         }
+        val notWorn = pieces > 0 && live.bobbinTimePieces < pieces && live.scanned
         val detail = when (status) {
-            CheckStatus.OBTAINED -> "4/4 armor pieces have Bobbin' Time V (+1–20 ✯ on Sea Creatures)"
-            CheckStatus.UPGRADEABLE -> "${live.bobbinTimePieces}/4 pieces (Tier ${roman(live.bobbinTimeMinTier)}–${roman(live.bobbinTimeMaxTier)}) — max is V on 4/4"
+            CheckStatus.OBTAINED -> if (notWorn) "4/4 Bobbin' Time V owned — currently not equipped" else "4/4 armor pieces have Bobbin' Time V (+1–20 ✯ on Sea Creatures)"
+            CheckStatus.UPGRADEABLE -> "$pieces/4 pieces (Tier ${roman(minTier)}–${roman(maxTier)}) — max is V on 4/4"
             CheckStatus.MISSING -> "Add Bobbin' Time V to fishing armor (+1–20 ✯ on Sea Creatures)"
-            CheckStatus.UNSCANNED -> "Equip fishing armor to scan Bobbin' Time"
+            CheckStatus.UNSCANNED -> "Equip fishing armor or open Wardrobe to scan Bobbin' Time"
         }
         val canUpgrade = status != CheckStatus.OBTAINED
         return MagicFindEntry(
@@ -823,26 +1337,32 @@ object MagicFindCatalog {
             clickableHint = if (canUpgrade) "Click to search /bz Bobbin' Time" else null,
             onClick = if (canUpgrade) ({ openBazaarSearch("Bobbin' Time") }) else null,
             bzProductIds = listOf("ENCHANTMENT_ULTIMATE_BOBBIN_TIME_5", "ENCHANTMENT_ULTIMATE_BOBBIN_TIME_3"),
-            upgradeQuantity = (4 - live.bobbinTimePieces).coerceAtLeast(1),
+            upgradeQuantity = (4 - pieces).coerceAtLeast(1),
             ironmanGuide = "Craft from Bobbin' Scriptures (Fishing)",
+            inactiveWarning = if (notWorn) "Equip Fishing Armor" else null,
         )
     }
 
-    private fun buildHabaneroEntry(live: LiveGearSnapshot, c: MagicFindConstants): MagicFindEntry {
+    private fun buildHabaneroEntry(live: LiveGearSnapshot, profile: MagicFindProfileData, c: MagicFindConstants): MagicFindEntry {
         val icon = MagicFindIcons.resolve("armor_habanero", Items.ENCHANTED_BOOK, "ENCHANTED_BOOK")
         val maxMf = c.habaneroTacticsMaxMf
-        val curMf = (live.habaneroPieces * (live.habaneroMinTier.coerceIn(0, 5))).toDouble().coerceAtMost(maxMf)
+        val useOwned = profile.ownedHabaneroPieces > live.habaneroPieces ||
+            (profile.ownedHabaneroPieces == live.habaneroPieces && profile.ownedHabaneroMinTier > live.habaneroMinTier)
+        val pieces = if (useOwned) profile.ownedHabaneroPieces else live.habaneroPieces
+        val minTier = if (useOwned) profile.ownedHabaneroMinTier else live.habaneroMinTier
+        val curMf = (pieces * (minTier.coerceIn(0, 5))).toDouble().coerceAtMost(maxMf)
         val status = when {
-            !live.scanned -> CheckStatus.UNSCANNED
-            live.habaneroPieces >= 4 && live.habaneroMinTier >= 5 -> CheckStatus.OBTAINED
-            live.habaneroPieces > 0 -> CheckStatus.UPGRADEABLE
+            !live.scanned && pieces == 0 -> CheckStatus.UNSCANNED
+            pieces >= 4 && minTier >= 5 -> CheckStatus.OBTAINED
+            pieces > 0 -> CheckStatus.UPGRADEABLE
             else -> CheckStatus.MISSING
         }
+        val notWorn = pieces > 0 && live.habaneroPieces < pieces && live.scanned
         val detail = when (status) {
-            CheckStatus.OBTAINED -> "4/4 Habanero Tactics V (requires Smoldering Polarization)"
-            CheckStatus.UPGRADEABLE -> "${live.habaneroPieces}/4 Habanero Tactics equipped (+4–20 ✯ on Slayers)"
+            CheckStatus.OBTAINED -> if (notWorn) "4/4 Habanero Tactics V owned — currently not equipped" else "4/4 Habanero Tactics V (requires Smoldering Polarization)"
+            CheckStatus.UPGRADEABLE -> "$pieces/4 Habanero Tactics owned (+4–20 ✯ on Slayers)"
             CheckStatus.MISSING -> "Habanero Tactics + Smoldering Polarization (+4–20 ✯ on Slayers)"
-            CheckStatus.UNSCANNED -> "Equip Slayer armor to scan Habanero Tactics"
+            CheckStatus.UNSCANNED -> "Equip Slayer armor or open Wardrobe to scan Habanero Tactics"
         }
         val canUpgrade = status != CheckStatus.OBTAINED
         return MagicFindEntry(
@@ -859,8 +1379,9 @@ object MagicFindCatalog {
             clickableHint = if (canUpgrade) "Click to search /bz Habanero Tactics" else null,
             onClick = if (canUpgrade) ({ openBazaarSearch("Habanero Tactics") }) else null,
             bzProductIds = listOf("ENCHANTMENT_ULTIMATE_HABANERO_TACTICS_5", "ENCHANTMENT_ULTIMATE_HABANERO_TACTICS_4"),
-            upgradeQuantity = (4 - live.habaneroPieces).coerceAtLeast(1),
+            upgradeQuantity = (4 - pieces).coerceAtLeast(1),
             ironmanGuide = "Blaze Slayer Drops (Habanero Tactics IV/V)",
+            inactiveWarning = if (notWorn) "Equip Habanero Armor" else null,
         )
     }
 
@@ -868,8 +1389,8 @@ object MagicFindCatalog {
         val icon = MagicFindIcons.resolve("diana_crown_avarice", Items.GOLDEN_HELMET, "CROWN_OF_AVARICE")
         val maxMf = 10.0
 
-        if (live.crownOfAvariceEquipped) {
-            val coins = live.crownOfAvariceCoins
+        if (live.crownOfAvariceEquipped || profile.ownedCrownOfAvarice) {
+            val coins = max(live.crownOfAvariceCoins, profile.ownedCrownOfAvariceCoins)
             val mf = if (coins >= 0L) crownCoinsToMf(coins).toDouble() else 1.0
             val status = when {
                 mf >= maxMf -> CheckStatus.OBTAINED
@@ -877,8 +1398,9 @@ object MagicFindCatalog {
                 else -> CheckStatus.MISSING
             }
             val coinText = if (coins >= 0L) formatCoinsShort(coins) else "?"
+            val notWorn = !live.crownOfAvariceEquipped && live.scanned
             val detail = when (status) {
-                CheckStatus.OBTAINED -> "Crown of Avarice maxed ($coinText / 1B coins — 10/10 digits!)"
+                CheckStatus.OBTAINED -> if (notWorn) "Crown of Avarice maxed ($coinText) — currently not equipped" else "Crown of Avarice maxed ($coinText / 1B coins — 10/10 digits!)"
                 else -> "Crown of Avarice ($coinText / 1B coins — +1 ✯ per coin digit up to 1B)"
             }
             return MagicFindEntry(
@@ -893,6 +1415,7 @@ object MagicFindCatalog {
                 isGlobal = false,
                 icon = icon,
                 ironmanGuide = "Collect up to 1B coins on Crown of Avarice (+1 ✯ per digit)",
+                inactiveWarning = if (notWorn) "Equip Crown of Avarice" else null,
             )
         }
 
@@ -949,27 +1472,30 @@ object MagicFindCatalog {
         else -> coins.toString()
     }
 
-    private fun buildDaedalusEntry(live: LiveGearSnapshot): MagicFindEntry {
+    private fun buildDaedalusEntry(live: LiveGearSnapshot, profile: MagicFindProfileData): MagicFindEntry {
         val icon = MagicFindIcons.resolve(
             "diana_daedalus",
             Items.GOLDEN_AXE,
             "DAEDALUS_AXE",
             "hypixel_skyblock:item/community_center/mayor/diana/daedalus_blade",
         )
+        val hasDaed = live.hasDaedalusBlade || profile.ownedDaedalus
         val status = when {
-            !live.scanned -> CheckStatus.UNSCANNED
-            live.hasDaedalusBlade -> CheckStatus.OBTAINED
+            !live.scanned && !hasDaed -> CheckStatus.UNSCANNED
+            hasDaed -> CheckStatus.OBTAINED
             else -> CheckStatus.MISSING
         }
-        val cur = if (live.hasDaedalusBlade) 46.0 else 0.0
+        val cur = if (hasDaed) 46.0 else 0.0
         val missing = status != CheckStatus.OBTAINED
+        val notCarried = hasDaed && !live.hasDaedalusBlade && live.scanned
+        val daedLabel = live.daedalusName.ifBlank { profile.ownedDaedalusName }.ifBlank { "Daedalus Blade" }
         return MagicFindEntry(
             id = "diana_daedalus",
             name = "Daedalus Blade",
             category = MagicFindCategory.GEAR,
             status = status,
             detail = when (status) {
-                CheckStatus.OBTAINED -> "${live.daedalusName} detected (+0.1–46 ✯ on Mythological)"
+                CheckStatus.OBTAINED -> if (notCarried) "$daedLabel owned (+46 ✯ on Mythological) — not in inventory" else "$daedLabel detected (+0.1–46 ✯ on Mythological)"
                 CheckStatus.MISSING -> "No Daedalus Blade in inventory (+0.1–46 ✯ on Mythological)"
                 else -> "Join a world to scan inventory"
             },
@@ -982,6 +1508,7 @@ object MagicFindCatalog {
             onClick = if (missing) ({ openAuctionSearch("Daedalus Blade") }) else null,
             ahItemIds = listOf("DAEDALUS_AXE"),
             ironmanGuide = "Craft with Daedalus Sticks (Diana Ritual)",
+            inactiveWarning = if (notCarried) "Grab Daedalus Blade" else null,
         )
     }
 
@@ -1152,6 +1679,7 @@ object MagicFindCatalog {
         ahItemIds: List<String>,
         ironmanGuide: String,
         profile: MagicFindProfileData,
+        live: LiveGearSnapshot,
     ): MagicFindEntry {
         val owned = profile.ownedPets.any { it.contains(keyword, ignoreCase = true) } ||
             profile.manualOverrides[id] == true
@@ -1161,8 +1689,15 @@ object MagicFindCatalog {
             else -> CheckStatus.UNSCANNED
         }
         val cur = if (owned) maxMf else 0.0
+        val activePetKnown = live.activePetName.isNotBlank()
+        val isActiveNow = activePetKnown && live.activePetName.contains(keyword, ignoreCase = true)
+        val inactiveWarn = if (owned && activePetKnown && !isActiveNow) "Equip $keyword" else null
         val detail = when (status) {
-            CheckStatus.OBTAINED -> "$displayName detected (+0.1–${formatMf(maxMf)} ✯ on $condition)"
+            CheckStatus.OBTAINED -> if (inactiveWarn != null) {
+                "$displayName owned (+${formatMf(maxMf)} ✯ on $condition) — currently inactive"
+            } else {
+                "$displayName detected (+0.1–${formatMf(maxMf)} ✯ on $condition)"
+            }
             CheckStatus.MISSING -> "Not found in scanned /pets pages ($condition)"
             else -> "Open /pets to scan ($condition)"
         }
@@ -1182,6 +1717,7 @@ object MagicFindCatalog {
             onRightClick = { toggleManual(id) },
             ahItemIds = ahItemIds,
             ironmanGuide = ironmanGuide,
+            inactiveWarning = inactiveWarn,
         )
     }
 

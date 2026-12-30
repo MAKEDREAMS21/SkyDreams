@@ -928,6 +928,19 @@ object SocialManager {
                     pageIndex = prev?.pageIndex ?: 1,
                     lastUpdatedMs = now,
                 )
+                if (joined && isFavorite(name) && SkydreamsConfig.data.favoriteOnlineToastEnabled) {
+                    val nick = nicknameFor(name)
+                    val displayLabel = if (nick.isNotBlank()) "★ $nick ($name)" else "★ $name"
+                    DmToastHud.push(
+                        sender = name,
+                        rankTag = displayLabel,
+                        nameColor = 0xFFFFDF7A.toInt(),
+                        message = "Logged into Hypixel",
+                        badgeLabel = "ONLINE",
+                        accentColor = 0xFFFFD155.toInt(),
+                        jumpChannel = "DM",
+                    )
+                }
                 return true
             }
         }

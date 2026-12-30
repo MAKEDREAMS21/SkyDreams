@@ -58,9 +58,44 @@ data class MagicFindProfileData(
 
     // Temporary consumables / buffs
     var boosterCookieActive: Boolean? = null,
+    var cookieExpiresAtMs: Long = 0L,
     var godPotionActive: Boolean? = null,
+    var godPotExpiresAtMs: Long = 0L,
     var centuryCakeExpiresAtMs: Long = 0L,
     var celestialMasonJarActive: Boolean = false,
+
+    // Bestiary Magic Find (/be) — mobId -> scanned MF (+3 ✯ per tier), plus auto-learned (MAX!) caps
+    var bestiaryScanned: Boolean = false,
+    var bestiaryTiers: MutableMap<String, Int> = mutableMapOf(),
+    var bestiaryMaxMf: MutableMap<String, Int> = mutableMapOf(),
+
+    // Doug / Carnival Events Shop perks (-1 = unscanned, 0..3)
+    var dougDentureLevel: Int = -1,
+    var dougDianaLevel: Int = -1,
+
+    // Year of the Witch (Alcina) permanent mob-type stews (+1 ✯ each, 21 total)
+    var witchStewsScanned: Boolean = false,
+    var consumedWitchStews: MutableSet<String> = mutableSetOf(),
+
+    // Ownership memory (so completion hits 100% even when wearing other gear!)
+    var ownedLavaRodName: String = "",
+    var ownedLavaRodLooting: Int = -1,
+    var ownedWaterRodName: String = "",
+    var ownedWaterRodLooting: Int = -1,
+    var ownedCombatWeaponName: String = "",
+    var ownedCombatLooting: Int = -1,
+    var ownedDaedalus: Boolean = false,
+    var ownedDaedalusName: String = "",
+    var ownedDaedalusLooting: Int = -1,
+    var ownedMagmaLordPieces: Int = 0,
+    var ownedBobbinPieces: Int = 0,
+    var ownedBobbinMinTier: Int = 0,
+    var ownedBobbinMaxTier: Int = 0,
+    var ownedHabaneroPieces: Int = 0,
+    var ownedHabaneroMinTier: Int = 0,
+    var ownedSorrowPieces: Int = 0,
+    var ownedCrownOfAvarice: Boolean = false,
+    var ownedCrownOfAvariceCoins: Long = -1L,
 
     // Optional manual overrides
     var manualOverrides: MutableMap<String, Boolean> = mutableMapOf(),
@@ -97,6 +132,8 @@ data class LiveGearSnapshot(
     val habaneroPieces: Int = 0,
     val habaneroMinTier: Int = 0,
     val sorrowHelmetEquipped: Boolean = false,
+    val sorrowPieces: Int = 0,
+    val shurikenCount: Int = 0,
     val crownOfAvariceEquipped: Boolean = false,
     val crownOfAvariceCoins: Long = -1L,
     val crownOfGreedEquipped: Boolean = false,
@@ -126,6 +163,17 @@ object MagicFindProfile {
         }
         try {
             data = json.decodeFromString<MagicFindProfileData>(Files.readString(path))
+            // One-time self-heal: if an earlier beta cached another shard's skull under shard_cinderbat, wipe it!
+            val cinderTex = data.cachedSkullTextures["shard_cinderbat"]
+            if (!cinderTex.isNullOrBlank()) {
+                val defaultCinder = MagicFindRepository.current.defaultSkullTextures["shard_cinderbat"]
+                val collidesWithOther = data.cachedSkullTextures.any { (k, v) -> k != "shard_cinderbat" && v == cinderTex } ||
+                    MagicFindRepository.current.defaultSkullTextures.any { (k, v) -> k != "shard_cinderbat" && v == cinderTex }
+                if (collidesWithOther || (defaultCinder != null && cinderTex != defaultCinder)) {
+                    data.cachedSkullTextures.remove("shard_cinderbat")
+                    save()
+                }
+            }
         } catch (e: Exception) {
             SkydreamsMod.logger.error("Failed to load SkyDreams Magic Find profile, resetting.", e)
             data = MagicFindProfileData()

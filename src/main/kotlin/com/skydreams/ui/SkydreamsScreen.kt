@@ -3,7 +3,9 @@ package com.skydreams.ui
 import com.skydreams.config.SkydreamsConfig
 import com.skydreams.config.UiStyle
 import com.skydreams.config.UpdateStream
+import com.skydreams.magicfind.BuffAlertHud
 import com.skydreams.magicfind.CheckStatus
+import com.skydreams.magicfind.EffectiveMfBreakdown
 import com.skydreams.magicfind.MagicFindCatalog
 import com.skydreams.magicfind.MagicFindCategory
 import com.skydreams.magicfind.MagicFindEntry
@@ -13,7 +15,23 @@ import com.skydreams.magicfind.MagicFindProfile
 import com.skydreams.magicfind.MagicFindRepository
 import com.skydreams.magicfind.MagicFindScanner
 import com.skydreams.magicfind.MagicFindSection
+import com.skydreams.magicfind.MagicFindSubMode
 import com.skydreams.magicfind.MagicFindUpgrade
+import com.skydreams.magicfind.MfLoadoutGroup
+import com.skydreams.mining.EvaluatedMiningStep
+import com.skydreams.mining.MiningHelperCatalog
+import com.skydreams.mining.MiningHelperCategory
+import com.skydreams.mining.MiningProfile
+import com.skydreams.mining.MiningScanner
+import com.skydreams.mining.MiningSection
+import com.skydreams.mining.MiningStage
+import com.skydreams.mining.ScannedArmorPiece
+import com.skydreams.mining.ScannedDrill
+import com.skydreams.mining.ScannedEquipmentPiece
+import com.skydreams.mining.ScannedMiningPet
+import com.skydreams.slayer.SlayerHudRenderer
+import com.skydreams.slayer.SlayerProfile
+import com.skydreams.slayer.VoidgloomTracker
 import com.skydreams.social.DmToastHud
 import com.skydreams.social.EmojiEntry
 import com.skydreams.social.FriendEntry
@@ -38,6 +56,7 @@ import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
+import net.minecraft.world.item.Items
 import org.lwjgl.glfw.GLFW
 import java.util.Locale
 import kotlin.math.abs
@@ -54,6 +73,8 @@ class SkydreamsScreen(
         SOCIAL,
         TRACKING,
         MAGIC_FIND,
+        MINING,
+        SLAYERS,
         UPGRADES,
         SETTINGS,
     }
@@ -84,6 +105,7 @@ class SkydreamsScreen(
         DATA_SCANS,
         SOCIAL,
         CHAT,
+        BUFFS,
         GUI,
     }
 
@@ -155,7 +177,21 @@ class SkydreamsScreen(
     private val contextMenuRegions = mutableListOf<ClickRegion>()
 
     private var activeMfSection: MagicFindSection = MagicFindSection.ALL
+    private var activeMfSubMode: MagicFindSubMode? = null
+    private var activeMfGroupFilter: MfLoadoutGroup? = null
     private var activeTrackingSection: TrackingSection = TrackingSection.ALL
+    private var activeMiningSection: MiningSection = MiningSection.OVERVIEW
+    private var miningStageFilter: MiningStage = MiningStage.EARLY
+    private var miningCatFilter: MiningHelperCategory? = null
+    private var miningHideDone: Boolean = false
+    private var miningExpanded: Boolean
+        get() = SkydreamsConfig.data.sidebarMiningExpanded
+        set(value) {
+            if (SkydreamsConfig.data.sidebarMiningExpanded != value) {
+                SkydreamsConfig.data.sidebarMiningExpanded = value
+                SkydreamsConfig.save()
+            }
+        }
     private var trackingExpanded: Boolean
         get() = SkydreamsConfig.data.sidebarTrackingExpanded
         set(value) {
@@ -293,6 +329,7 @@ class SkydreamsScreen(
             MagicFindIcons.clearFallbacks()
             TrackingCatalog.refreshSymbolCache()
             MagicFindScanner.scanLiveState()
+            MiningScanner.scanLiveState()
         }
 
         val isModern = SkydreamsConfig.data.uiStyle == UiStyle.MODERN
@@ -503,6 +540,7 @@ class SkydreamsScreen(
                     activeTrackingSection = TrackingSection.ALL
                     trackingExpanded = true
                     magicFindExpanded = false
+                    miningExpanded = false
                 }
                 resetScroll()
             },
@@ -599,8 +637,11 @@ class SkydreamsScreen(
                 } else {
                     activeTab = MainTab.MAGIC_FIND
                     activeMfSection = MagicFindSection.ALL
+                    activeMfSubMode = MagicFindSubMode.defaultFor(MagicFindSection.ALL)
+                    activeMfGroupFilter = null
                     magicFindExpanded = true
                     trackingExpanded = false
+                    miningExpanded = false
                 }
                 resetScroll()
             },
@@ -621,6 +662,8 @@ class SkydreamsScreen(
                     } else {
                         activeTab = MainTab.MAGIC_FIND
                         activeMfSection = MagicFindSection.FISHING
+                        activeMfSubMode = MagicFindSubMode.defaultFor(MagicFindSection.FISHING)
+                        activeMfGroupFilter = null
                         fishingExpanded = true
                     }
                     resetScroll()
@@ -637,6 +680,8 @@ class SkydreamsScreen(
                     onClick = {
                         activeTab = MainTab.MAGIC_FIND
                         activeMfSection = MagicFindSection.FISHING_LAVA
+                        activeMfSubMode = MagicFindSubMode.defaultFor(MagicFindSection.FISHING_LAVA)
+                        activeMfGroupFilter = null
                         resetScroll()
                     },
                 )
@@ -649,6 +694,8 @@ class SkydreamsScreen(
                     onClick = {
                         activeTab = MainTab.MAGIC_FIND
                         activeMfSection = MagicFindSection.FISHING_WATER
+                        activeMfSubMode = MagicFindSubMode.defaultFor(MagicFindSection.FISHING_WATER)
+                        activeMfGroupFilter = null
                         resetScroll()
                     },
                 )
@@ -663,6 +710,8 @@ class SkydreamsScreen(
                 onClick = {
                     activeTab = MainTab.MAGIC_FIND
                     activeMfSection = MagicFindSection.COMBAT
+                    activeMfSubMode = MagicFindSubMode.defaultFor(MagicFindSection.COMBAT)
+                    activeMfGroupFilter = null
                     resetScroll()
                 },
             )
@@ -676,10 +725,61 @@ class SkydreamsScreen(
                 onClick = {
                     activeTab = MainTab.MAGIC_FIND
                     activeMfSection = MagicFindSection.DIANA
+                    activeMfSubMode = MagicFindSubMode.defaultFor(MagicFindSection.DIANA)
+                    activeMfGroupFilter = null
                     resetScroll()
                 },
             )
         }
+
+        items += SidebarItem(
+            id = "mining",
+            label = "⛏ Mining",
+            indentLevel = 0,
+            themeColor = MiningSection.OVERVIEW.accentColor,
+            expandable = true,
+            expanded = miningExpanded,
+            active = activeTab == MainTab.MINING && activeMiningSection == MiningSection.OVERVIEW,
+            onClick = {
+                if (activeTab == MainTab.MINING && activeMiningSection == MiningSection.OVERVIEW) {
+                    miningExpanded = !miningExpanded
+                } else {
+                    activeTab = MainTab.MINING
+                    activeMiningSection = MiningSection.OVERVIEW
+                    miningExpanded = true
+                    trackingExpanded = false
+                    magicFindExpanded = false
+                }
+                resetScroll()
+            },
+        )
+
+        if (miningExpanded) {
+            items += SidebarItem(
+                id = "mining_helper",
+                label = MiningSection.HELPER.label,
+                indentLevel = 1,
+                themeColor = MiningSection.HELPER.accentColor,
+                active = activeTab == MainTab.MINING && activeMiningSection == MiningSection.HELPER,
+                onClick = {
+                    activeTab = MainTab.MINING
+                    activeMiningSection = MiningSection.HELPER
+                    resetScroll()
+                },
+            )
+        }
+
+        items += SidebarItem(
+            id = "slayers",
+            label = "⚔ Slayers",
+            indentLevel = 0,
+            themeColor = 0xFFC57BFF.toInt(),
+            active = activeTab == MainTab.SLAYERS,
+            onClick = {
+                activeTab = MainTab.SLAYERS
+                resetScroll()
+            },
+        )
 
         items += SidebarItem(
             id = "upgrades",
@@ -764,7 +864,7 @@ class SkydreamsScreen(
             graphics.fill(0, 0, width, height, if (isModern) 0x55000000 else 0x88000000.toInt())
         }
 
-        // Main panel + border (Classic = solid dark, Modern = custom translucent smoked glass!)
+        // Main panel + border (Classic = solid dark, Modern = rounded smoked glass with cyan-to-purple hairline glow!)
         val panelBg = if (isModern) argb(baseRgb, opacity) else 0xF410131C.toInt()
         val borderColor = if (isModern) {
             val borderRgb = if (cfg.accentColorRgb != 0) cfg.accentColorRgb else shiftBrightness(baseRgb, 48)
@@ -776,12 +876,24 @@ class SkydreamsScreen(
         val dividerColor = if (isModern) argb(shiftBrightness(baseRgb, 44), (opacity * 0.60).coerceIn(0.22, 0.65)) else 0xFF2B3447.toInt()
         val sidebarBg = if (isModern) argb(shiftBrightness(baseRgb, 4), (opacity * 0.85).coerceAtMost(0.90)) else 0xFF141923.toInt()
 
-        graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, panelBg)
-        graphics.outline(panelX, panelY, panelWidth, panelHeight, borderColor)
-
-        // Top header bar
-        graphics.fill(panelX + 1, panelY + 1, panelX + panelWidth - 1, panelY + headerHeight, headerBg)
-        graphics.fill(panelX + 1, panelY + headerHeight, panelX + panelWidth - 1, panelY + headerHeight + 1, dividerColor)
+        if (isModern) {
+            // Soft drop shadow + rounded glass window + subtle cyan-to-purple border glow
+            fillRounded(graphics, panelX + 2, panelY + 3, panelWidth, panelHeight, 4, 0x44000000)
+            fillRounded(graphics, panelX, panelY, panelWidth, panelHeight, 4, panelBg)
+            // Header fills top inside rounded frame
+            graphics.fill(panelX + 3, panelY + 1, panelX + panelWidth - 3, panelY + 2, headerBg)
+            graphics.fill(panelX + 2, panelY + 2, panelX + panelWidth - 2, panelY + 3, headerBg)
+            graphics.fill(panelX + 1, panelY + 3, panelX + panelWidth - 1, panelY + headerHeight, headerBg)
+            graphics.fill(panelX + 1, panelY + headerHeight, panelX + panelWidth - 1, panelY + headerHeight + 1, dividerColor)
+            val leftBorderRgb = if (cfg.accentColorRgb != 0) cfg.accentColorRgb else 0x4DC8FF
+            val rightBorderRgb = if (cfg.accentColorRgb != 0) shiftBrightness(cfg.accentColorRgb, -20) else 0x9B6BFF
+            outlineGradientRounded(graphics, panelX, panelY, panelWidth, panelHeight, 4, leftBorderRgb, rightBorderRgb, (opacity * 0.72).coerceIn(0.35, 0.82))
+        } else {
+            graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, panelBg)
+            graphics.outline(panelX, panelY, panelWidth, panelHeight, borderColor)
+            graphics.fill(panelX + 1, panelY + 1, panelX + panelWidth - 1, panelY + headerHeight, headerBg)
+            graphics.fill(panelX + 1, panelY + headerHeight, panelX + panelWidth - 1, panelY + headerHeight + 1, dividerColor)
+        }
 
         // Styled gradient "✦ SkyDreams" title
         val titleY = panelY + (headerHeight - font.lineHeight) / 2
@@ -792,20 +904,43 @@ class SkydreamsScreen(
             (activeTab == MainTab.UPGRADES && upgradeStatMode == UpgradeStatMode.TRACKING)
         val liveTr = MagicFindProfile.live.liveTracking
         val liveMf = MagicFindProfile.live.liveMagicFind
-        if (showingTracking && liveTr != null) {
+        val livePristine = MiningProfile.live.livePristine ?: MiningProfile.data.lastPristine.takeIf { it >= 0.0 }
+        if (activeTab == MainTab.MINING && livePristine != null) {
+            val prText = "✧ ${MagicFindCatalog.formatMf(livePristine)}"
+            val badgeX = titleEndX + 8
+            val badgeW = font.width(prText) + 10
+            if (isModern) {
+                fillRounded(graphics, badgeX, titleY - 2, badgeW, font.lineHeight + 4, 2, 0x99123035.toInt())
+                outlineRounded(graphics, badgeX, titleY - 2, badgeW, font.lineHeight + 4, 2, 0xCC4CE8D0.toInt())
+            } else {
+                graphics.fill(badgeX, titleY - 2, badgeX + badgeW, titleY + font.lineHeight + 2, 0xFF123035.toInt())
+                graphics.outline(badgeX, titleY - 2, badgeW, font.lineHeight + 4, 0xFF39A89A.toInt())
+            }
+            graphics.text(font, prText, badgeX + 5, titleY, 0xFF55F5DC.toInt(), false)
+        } else if (showingTracking && liveTr != null) {
             val trText = "${TrackingCatalog.SYMBOL} ${MagicFindCatalog.formatMf(liveTr)}"
             val badgeX = titleEndX + 8
-            val badgeW = font.width(trText) + 8
-            graphics.fill(badgeX, titleY - 2, badgeX + badgeW, titleY + font.lineHeight + 2, if (isModern) 0x88281D3A.toInt() else 0xFF281D3A.toInt())
-            graphics.outline(badgeX, titleY - 2, badgeW, font.lineHeight + 4, 0xFF7B50B5.toInt())
-            graphics.text(font, trText, badgeX + 4, titleY, 0xFFD49BFF.toInt(), false)
+            val badgeW = font.width(trText) + 10
+            if (isModern) {
+                fillRounded(graphics, badgeX, titleY - 2, badgeW, font.lineHeight + 4, 2, 0x99281D3A.toInt())
+                outlineRounded(graphics, badgeX, titleY - 2, badgeW, font.lineHeight + 4, 2, 0xCC9A6CE0.toInt())
+            } else {
+                graphics.fill(badgeX, titleY - 2, badgeX + badgeW, titleY + font.lineHeight + 2, 0xFF281D3A.toInt())
+                graphics.outline(badgeX, titleY - 2, badgeW, font.lineHeight + 4, 0xFF7B50B5.toInt())
+            }
+            graphics.text(font, trText, badgeX + 5, titleY, 0xFFD49BFF.toInt(), false)
         } else if (liveMf != null) {
             val mfText = "✯ ${MagicFindCatalog.formatMf(liveMf)}"
             val badgeX = titleEndX + 8
-            val badgeW = font.width(mfText) + 8
-            graphics.fill(badgeX, titleY - 2, badgeX + badgeW, titleY + font.lineHeight + 2, if (isModern) 0x881D2C3A.toInt() else 0xFF1D2C3A.toInt())
-            graphics.outline(badgeX, titleY - 2, badgeW, font.lineHeight + 4, 0xFF2E4E68.toInt())
-            graphics.text(font, mfText, badgeX + 4, titleY, 0xFF5CE1FF.toInt(), false)
+            val badgeW = font.width(mfText) + 10
+            if (isModern) {
+                fillRounded(graphics, badgeX, titleY - 2, badgeW, font.lineHeight + 4, 2, 0x9915293A.toInt())
+                outlineRounded(graphics, badgeX, titleY - 2, badgeW, font.lineHeight + 4, 2, 0xCC48B8E0.toInt())
+            } else {
+                graphics.fill(badgeX, titleY - 2, badgeX + badgeW, titleY + font.lineHeight + 2, 0xFF1D2C3A.toInt())
+                graphics.outline(badgeX, titleY - 2, badgeW, font.lineHeight + 4, 0xFF2E4E68.toInt())
+            }
+            graphics.text(font, mfText, badgeX + 5, titleY, 0xFF5CE1FF.toInt(), false)
         }
 
         val bodyTop = panelY + headerHeight + 1
@@ -842,8 +977,13 @@ class SkydreamsScreen(
             refreshHover -> 0xFF2A3A54.toInt()
             else -> 0xFF1E2738.toInt()
         }
-        graphics.fill(refreshX, refreshY, refreshX + refreshW, refreshY + refreshH, refreshBg)
-        graphics.outline(refreshX, refreshY, refreshW, refreshH, if (isModern) dividerColor else 0xFF394763.toInt())
+        if (isModern) {
+            fillRounded(graphics, refreshX, refreshY, refreshW, refreshH, 2, refreshBg)
+            outlineRounded(graphics, refreshX, refreshY, refreshW, refreshH, 2, if (refreshHover) resolveAccent(0xFF5CE1FF.toInt()) else dividerColor)
+        } else {
+            graphics.fill(refreshX, refreshY, refreshX + refreshW, refreshY + refreshH, refreshBg)
+            graphics.outline(refreshX, refreshY, refreshW, refreshH, 0xFF394763.toInt())
+        }
         graphics.text(font, refreshLabel, refreshX + 6, refreshY + (refreshH - font.lineHeight) / 2, 0xFFD9E2F2.toInt(), false)
         clickRegions += ClickRegion(refreshX, refreshY, refreshW, refreshH, onClick = {
             if (activeTab == MainTab.SOCIAL) {
@@ -854,6 +994,7 @@ class SkydreamsScreen(
                 }
             } else {
                 MagicFindScanner.scanLiveState()
+                MiningScanner.scanLiveState()
                 if (activeTab == MainTab.UPGRADES && !SkydreamsConfig.data.ironmanMode) {
                     MagicFindPriceService.ensureLoadedAsync(force = true)
                 }
@@ -891,11 +1032,18 @@ class SkydreamsScreen(
                 }
             }
             if (bgColor != 0) {
-                graphics.fill(itemX, itemY, itemX + itemW, itemY + itemH, bgColor)
+                if (isModern) {
+                    fillRounded(graphics, itemX, itemY, itemW, itemH, 2, bgColor)
+                    if (item.active) {
+                        outlineRounded(graphics, itemX, itemY, itemW, itemH, 2, argb(item.themeColor and 0xFFFFFF, 0.45))
+                    }
+                } else {
+                    graphics.fill(itemX, itemY, itemX + itemW, itemY + itemH, bgColor)
+                }
             }
 
             if (item.active) {
-                graphics.fill(itemX, itemY, itemX + 2, itemY + itemH, resolveAccent(item.themeColor))
+                graphics.fill(itemX, itemY + (if (isModern) 2 else 0), itemX + 2, itemY + itemH - (if (isModern) 2 else 0), resolveAccent(item.themeColor))
             }
 
             val textY = itemY + (itemH - font.lineHeight) / 2
@@ -942,6 +1090,8 @@ class SkydreamsScreen(
             MainTab.SOCIAL -> renderSocialTab(graphics, contentLeft, contentTop, contentRight, contentBottom, mouseX, mouseY)
             MainTab.TRACKING -> renderTrackingTab(graphics, contentLeft, contentTop, contentRight, contentBottom, mouseX, mouseY)
             MainTab.MAGIC_FIND -> renderMagicFindTab(graphics, contentLeft, contentTop, contentRight, contentBottom, mouseX, mouseY)
+            MainTab.MINING -> renderMiningTab(graphics, contentLeft, contentTop, contentRight, contentBottom, mouseX, mouseY)
+            MainTab.SLAYERS -> renderSlayersTab(graphics, contentLeft, contentTop, contentRight, contentBottom, mouseX, mouseY)
             MainTab.UPGRADES -> renderUpgradesTab(graphics, contentLeft, contentTop, contentRight, contentBottom, mouseX, mouseY)
             MainTab.SETTINGS -> renderSettingsTab(graphics, contentLeft, contentTop, contentRight, contentBottom, mouseX, mouseY)
         }
@@ -3004,14 +3154,16 @@ class SkydreamsScreen(
         mouseX: Int,
         mouseY: Int,
     ) {
-        val showGlobal = activeMfSection == MagicFindSection.ALL || SkydreamsConfig.data.showGlobalInSubTabs
-        val allEntries = MagicFindCatalog.entriesFor(activeMfSection, includeGlobal = showGlobal)
+        val currentSub = activeMfSubMode?.takeIf { it.section == activeMfSection } ?: MagicFindSubMode.defaultFor(activeMfSection)
+        activeMfSubMode = currentSub
+        // All-in-One Activity Loadouts with 1-click inline sub-modes & [Gear] [Bestiary] [Shards] [Global] pills!
+        val allEntries = MagicFindCatalog.entriesFor(activeMfSection, includeGlobal = true, subMode = currentSub)
         renderChecklistTab(
             graphics = graphics,
             allEntries = allEntries,
             breadcrumb = activeMfSection.breadcrumb,
-            accentColor = resolveAccent(activeMfSection.accentColor),
-            sectionLabel = activeMfSection.label,
+            accentColor = resolveAccent(currentSub?.accentColor ?: activeMfSection.accentColor),
+            sectionLabel = currentSub?.heroName ?: activeMfSection.label,
             isAllSection = activeMfSection == MagicFindSection.ALL,
             statName = "Magic Find",
             statSymbol = "✯",
@@ -3042,49 +3194,98 @@ class SkydreamsScreen(
     ) {
         val cfg = SkydreamsConfig.data
         val isModern = cfg.uiStyle == UiStyle.MODERN
+        val isMagicFind = statName == "Magic Find"
         val obtainedCount = allEntries.count { it.status == CheckStatus.OBTAINED }
         val upgradeCount = allEntries.count { it.status == CheckStatus.UPGRADEABLE }
         val missingCount = allEntries.count { it.status == CheckStatus.MISSING || it.status == CheckStatus.UNSCANNED }
 
-        // Row 1: Colored Breadcrumb + Colored Summary Counters
-        graphics.text(font, breadcrumb, left, top, accentColor, true)
-        drawColoredSummaryCounters(graphics, right, top, obtainedCount, upgradeCount, missingCount)
-
-        // Row 2: Total Section Stat Progress Bar
-        val totalCurrent = allEntries.sumOf { it.currentMf }
-        val totalMax = allEntries.sumOf { it.maxMf }.coerceAtLeast(1.0)
-        val totalRatio = (totalCurrent / totalMax).coerceIn(0.0, 1.0)
-
-        val filterY: Int
-        if (isModern) {
-            // Sleek SkyHanni-style top summary header + thin gradient bar
-            val statsY = top + 12
-            val totalStr = "${MagicFindCatalog.formatMf(totalCurrent)} / ${MagicFindCatalog.formatMf(totalMax)} $statSymbol"
-            val pctStr = String.format(Locale.US, "%.1f%%", totalRatio * 100.0)
-            graphics.text(font, totalStr, left, statsY, 0xFF66FF7A.toInt(), true)
-            if (cfg.showPercentages) {
-                graphics.text(font, pctStr, right - font.width(pctStr), statsY, 0xFF66FF7A.toInt(), true)
+        // Row 1: Colored Breadcrumb (or Short Title + Inline Sub-Mode Pills!) + Colored Summary Counters
+        val subModes = if (isMagicFind) MagicFindSubMode.forSection(activeMfSection) else emptyList()
+        val countersW = drawColoredSummaryCounters(graphics, right, top, obtainedCount, upgradeCount, missingCount)
+        val row1MaxRight = right - countersW - 6
+        if (subModes.isNotEmpty()) {
+            val shortTitle = activeMfSection.label
+            graphics.text(font, shortTitle, left, top, accentColor, true)
+            var sx = left + font.width(shortTitle) + 7
+            val pillH = 13
+            val pillY = top - 2
+            for (mode in subModes) {
+                val pw = font.width(mode.label) + 8
+                if (sx + pw > row1MaxRight) break
+                val selected = activeMfSubMode == mode
+                val hovered = isInside(mouseX, mouseY, sx, pillY, pw, pillH)
+                val bg = when {
+                    selected -> argb(mode.accentColor and 0xFFFFFF, 0.30)
+                    hovered -> 0x77232E44
+                    else -> if (isModern) 0x55121724 else 0xFF161B27.toInt()
+                }
+                val border = if (selected || hovered) mode.accentColor else if (isModern) 0x66405070 else 0xFF2B3447.toInt()
+                if (isModern) {
+                    fillRounded(graphics, sx, pillY, pw, pillH, 2, bg)
+                    outlineRounded(graphics, sx, pillY, pw, pillH, 2, border)
+                } else {
+                    graphics.fill(sx, pillY, sx + pw, pillY + pillH, bg)
+                    graphics.outline(sx, pillY, pw, pillH, border)
+                }
+                val textCol = if (selected) 0xFFFFFFFF.toInt() else 0xFFB8C4DC.toInt()
+                graphics.text(font, mode.label, sx + 4, pillY + 2, textCol, selected || isModern)
+                clickRegions += ClickRegion(sx, pillY, pw, pillH) {
+                    activeMfSubMode = mode
+                    resetScroll()
+                }
+                sx += pw + 3
             }
-            val barY = statsY + 10
-            drawSleekProgressBar(graphics, left, barY, right - left, 5, totalRatio)
-            filterY = barY + 9
         } else {
-            val totalBarY = top + 13
-            val totalBarH = 12
-            drawProgressBar(
-                graphics = graphics,
-                x = left,
-                y = totalBarY,
-                w = right - left,
-                h = totalBarH,
-                ratio = totalRatio,
-                fillColor = if (totalRatio >= 0.999) 0xFF288248.toInt() else blendWithDark(accentColor),
-                text = "${MagicFindCatalog.formatMf(totalCurrent)} / ${MagicFindCatalog.formatMf(totalMax)} $statSymbol",
-            )
-            filterY = totalBarY + totalBarH + 5
+            graphics.text(font, trimToWidth(breadcrumb, (row1MaxRight - left).coerceAtLeast(40)), left, top, accentColor, true)
         }
 
-        // Row 3: Color-coded Filter Pills + optional Show/Hide Global toggle
+        // Row 2: Effective Activity MF Hero Banner (Magic Find Modern) OR Progress Bar
+        val filterY: Int
+        if (isMagicFind && isModern) {
+            val breakdown = MagicFindCatalog.computeEffectiveBreakdown(activeMfSection, allEntries)
+            filterY = renderEffectiveMfHeroBanner(
+                graphics = graphics,
+                breakdown = breakdown,
+                sectionLabel = if (isAllSection) "Total" else sectionLabel,
+                left = left,
+                top = top + 13,
+                right = right,
+                mouseX = mouseX,
+                mouseY = mouseY,
+            ) + 5
+        } else {
+            val totalCurrent = allEntries.sumOf { it.currentMf }
+            val totalMax = allEntries.sumOf { it.maxMf }.coerceAtLeast(1.0)
+            val totalRatio = (totalCurrent / totalMax).coerceIn(0.0, 1.0)
+            if (isModern) {
+                val statsY = top + 12
+                val totalStr = "${MagicFindCatalog.formatMf(totalCurrent)} / ${MagicFindCatalog.formatMf(totalMax)} $statSymbol"
+                val pctStr = String.format(Locale.US, "%.1f%%", totalRatio * 100.0)
+                graphics.text(font, totalStr, left, statsY, 0xFF66FF7A.toInt(), true)
+                if (cfg.showPercentages) {
+                    graphics.text(font, pctStr, right - font.width(pctStr), statsY, 0xFF66FF7A.toInt(), true)
+                }
+                val barY = statsY + 10
+                drawSleekProgressBar(graphics, left, barY, right - left, 5, totalRatio)
+                filterY = barY + 9
+            } else {
+                val totalBarY = top + 13
+                val totalBarH = 12
+                drawProgressBar(
+                    graphics = graphics,
+                    x = left,
+                    y = totalBarY,
+                    w = right - left,
+                    h = totalBarH,
+                    ratio = totalRatio,
+                    fillColor = if (totalRatio >= 0.999) 0xFF288248.toInt() else blendWithDark(accentColor),
+                    text = "${MagicFindCatalog.formatMf(totalCurrent)} / ${MagicFindCatalog.formatMf(totalMax)} $statSymbol",
+                )
+                filterY = totalBarY + totalBarH + 5
+            }
+        }
+
+        // Row 3: Left status pills (All | Missing / Upgrade | Done) + Right category quick-filter pills!
         var chipX = left
         chipX = drawFilterPill(
             graphics = graphics,
@@ -3098,7 +3299,7 @@ class SkydreamsScreen(
         ) {
             statusFilter = StatusFilter.ALL
             resetScroll()
-        } + 5
+        } + 4
 
         chipX = drawFilterPill(
             graphics = graphics,
@@ -3117,7 +3318,7 @@ class SkydreamsScreen(
         ) {
             statusFilter = StatusFilter.MISSING_UPGRADE
             resetScroll()
-        } + 5
+        } + 4
 
         chipX = drawFilterPill(
             graphics = graphics,
@@ -3125,15 +3326,48 @@ class SkydreamsScreen(
             y = filterY,
             selected = statusFilter == StatusFilter.OBTAINED,
             borderColor = 0xFF55FF7F.toInt(),
-            segments = listOf("Obtained ($obtainedCount)" to 0xFF55FF7F.toInt()),
+            segments = listOf("Done ($obtainedCount)" to 0xFF55FF7F.toInt()),
             mouseX = mouseX,
             mouseY = mouseY,
         ) {
             statusFilter = StatusFilter.OBTAINED
             resetScroll()
-        } + 5
+        } + 4
 
-        if (!isAllSection) {
+        if (isMagicFind) {
+            // Right-aligned [Gear] [Bestiary] [Shards] [Global] quick-category filter pills!
+            val groups = MfLoadoutGroup.entries
+            val pillWidths = groups.map { font.width(it.label) + 9 }
+            val totalGroupW = pillWidths.sum() + (groups.size - 1) * 3
+            var gx = right - totalGroupW
+            if (gx >= chipX) {
+                for ((idx, grp) in groups.withIndex()) {
+                    val pw = pillWidths[idx]
+                    val selected = activeMfGroupFilter == grp
+                    val hovered = isInside(mouseX, mouseY, gx, filterY, pw, 15)
+                    val bg = when {
+                        selected -> argb(grp.accentColor and 0xFFFFFF, 0.30)
+                        hovered -> 0x77232E44
+                        else -> if (isModern) 0x55121724 else 0xFF161B27.toInt()
+                    }
+                    val border = if (selected || hovered) grp.accentColor else if (isModern) 0x66405070 else 0xFF2B3447.toInt()
+                    if (isModern) {
+                        fillRounded(graphics, gx, filterY, pw, 15, 2, bg)
+                        outlineRounded(graphics, gx, filterY, pw, 15, 2, border)
+                    } else {
+                        graphics.fill(gx, filterY, gx + pw, filterY + 15, bg)
+                        graphics.outline(gx, filterY, pw, 15, border)
+                    }
+                    val textCol = if (selected) 0xFFFFFFFF.toInt() else grp.accentColor
+                    graphics.text(font, grp.label, gx + 4, filterY + 3, textCol, isModern)
+                    clickRegions += ClickRegion(gx, filterY, pw, 15) {
+                        activeMfGroupFilter = if (activeMfGroupFilter == grp) null else grp
+                        resetScroll()
+                    }
+                    gx += pw + 3
+                }
+            }
+        } else if (!isAllSection) {
             val globalOn = cfg.showGlobalInSubTabs
             val label = if (globalOn) "+ Global: ON" else "Only $sectionLabel"
             val chipW = font.width(label) + 10
@@ -3146,8 +3380,13 @@ class SkydreamsScreen(
                 } else {
                     if (hovered) 0xFF253249.toInt() else 0xFF1A202E.toInt()
                 }
-                graphics.fill(gx, filterY, gx + chipW, filterY + chipH, bg)
-                graphics.outline(gx, filterY, chipW, chipH, if (globalOn) 0xFF495A7A.toInt() else accentColor)
+                if (isModern) {
+                    fillRounded(graphics, gx, filterY, chipW, chipH, 2, bg)
+                    outlineRounded(graphics, gx, filterY, chipW, chipH, 2, if (globalOn) 0xFF495A7A.toInt() else accentColor)
+                } else {
+                    graphics.fill(gx, filterY, gx + chipW, filterY + chipH, bg)
+                    graphics.outline(gx, filterY, chipW, chipH, if (globalOn) 0xFF495A7A.toInt() else accentColor)
+                }
                 graphics.text(
                     font,
                     label,
@@ -3164,7 +3403,7 @@ class SkydreamsScreen(
             }
         }
 
-        // Apply status + search filter
+        // Apply status + group + search filter
         val query = searchQuery.trim()
         val filtered = allEntries.filter { entry ->
             val matchesStatus = when (statusFilter) {
@@ -3172,11 +3411,12 @@ class SkydreamsScreen(
                 StatusFilter.OBTAINED -> entry.status == CheckStatus.OBTAINED
                 StatusFilter.MISSING_UPGRADE -> entry.status != CheckStatus.OBTAINED
             }
+            val matchesGroup = !isMagicFind || activeMfGroupFilter == null || entry.loadoutGroup() == activeMfGroupFilter
             val matchesSearch = query.isEmpty() ||
                 entry.name.contains(query, ignoreCase = true) ||
                 entry.detail.contains(query, ignoreCase = true) ||
                 entry.category.label.contains(query, ignoreCase = true)
-            matchesStatus && matchesSearch
+            matchesStatus && matchesGroup && matchesSearch
         }
 
         val listTop = filterY + 19
@@ -3194,8 +3434,32 @@ class SkydreamsScreen(
             return
         }
 
-        // Build clean sections
-        val sections: List<Pair<String, List<MagicFindEntry>>> = if (isAllSection) {
+        // Build clean grouped loadout sections!
+        val sections: List<Pair<String, List<MagicFindEntry>>> = if (isMagicFind) {
+            buildList {
+                val gearList = filtered.filter { it.loadoutGroup() == MfLoadoutGroup.GEAR }
+                if (gearList.isNotEmpty()) {
+                    add((if (isAllSection) "GEAR, ENCHANTS & PETS" else "${sectionLabel.uppercase()} GEAR & PETS") to gearList)
+                }
+                val bestiaryList = filtered.filter { it.loadoutGroup() == MfLoadoutGroup.BESTIARY }
+                if (bestiaryList.isNotEmpty()) {
+                    add("BESTIARY (/be)" to bestiaryList)
+                }
+                val shardsList = filtered.filter { it.loadoutGroup() == MfLoadoutGroup.SHARDS }
+                if (shardsList.isNotEmpty()) {
+                    add("ATTRIBUTE SHARDS (/am)" to shardsList)
+                }
+                val stewsList = filtered.filter { it.category == MagicFindCategory.WITCH_STEWS }
+                if (stewsList.isNotEmpty()) {
+                    val consumedStews = stewsList.count { it.status == CheckStatus.OBTAINED }
+                    add("WITCH STEWS — YEAR OF THE WITCH ($consumedStews/${stewsList.size})" to stewsList)
+                }
+                val globalList = filtered.filter { it.loadoutGroup() == MfLoadoutGroup.GLOBAL && it.category != MagicFindCategory.WITCH_STEWS }
+                if (globalList.isNotEmpty()) {
+                    add("GLOBAL BUFFS & PROFILE" to globalList)
+                }
+            }
+        } else if (isAllSection) {
             MagicFindCategory.entries.mapNotNull { cat ->
                 val list = filtered.filter { it.category == cat }
                 if (list.isEmpty()) null else cat.label.uppercase() to list
@@ -3215,9 +3479,9 @@ class SkydreamsScreen(
 
         val sectionHeaderH = 14
         val cols = if (isModern) cfg.modernColumns.coerceIn(2, 3) else 2
-        val cardH = if (isModern) 32 else 38
+        val cardH = if (isModern) 35 else 38
         val gapY = if (isModern) 6 else 5
-        val gapX = if (isModern) 8 else 6
+        val gapX = if (isModern) 7 else 6
 
         val totalHeight = sections.sumOf { (_, list) ->
             val rows = (list.size + cols - 1) / cols
@@ -3237,7 +3501,14 @@ class SkydreamsScreen(
 
         for ((heading, list) in sections) {
             if (cursorY + sectionHeaderH >= listTop && cursorY <= listBottom) {
-                val headingColor = if (heading.startsWith("GENERAL")) 0xFFB8C4DC.toInt() else accentColor
+                val headingColor = when {
+                    heading.startsWith("BESTIARY") -> MfLoadoutGroup.BESTIARY.accentColor
+                    heading.startsWith("ATTRIBUTE SHARDS") -> MfLoadoutGroup.SHARDS.accentColor
+                    heading.startsWith("WITCH STEWS") -> 0xFFE68AFF.toInt()
+                    heading.startsWith("GLOBAL") -> MfLoadoutGroup.GLOBAL.accentColor
+                    heading.startsWith("GENERAL") -> 0xFFB8C4DC.toInt()
+                    else -> accentColor
+                }
                 graphics.text(font, heading, left, cursorY + 2, headingColor, isModern)
             }
             cursorY += sectionHeaderH
@@ -3287,10 +3558,110 @@ class SkydreamsScreen(
     }
 
     /**
-     * New Modern Style — SkyHanni `/ff`-inspired borderless translucent HUD cell:
-     * Optional SkyBlock item icon + shadowed title on row 1,
-     * `current / max <sym>` on left + `XX.X%` on right on row 2,
-     * sleek 5px color-graded progress bar on row 3 (crimson -> amber -> neon green).
+     * Effective Activity Magic Find Hero Banner matching our approved rounded-glass mockup:
+     * Cyan-to-purple rounded gradient outline, bold Effective MF headline, vs Max Possible (%),
+     * full-width rounded progress bar, and 4 clickable color-coded breakdown pills!
+     */
+    private fun renderEffectiveMfHeroBanner(
+        graphics: GuiGraphicsExtractor,
+        breakdown: EffectiveMfBreakdown,
+        sectionLabel: String,
+        left: Int,
+        top: Int,
+        right: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ): Int {
+        val w = right - left
+        val hasReadyCheck = breakdown.readyCheckItems.isNotEmpty()
+        val h = if (hasReadyCheck) 58 else 46
+        val ratio = if (breakdown.totalMax > 0.0) (breakdown.totalEffective / breakdown.totalMax).coerceIn(0.0, 1.0) else 0.0
+
+        fillRounded(graphics, left, top, w, h, 3, 0xB8101624.toInt())
+        outlineGradientRounded(graphics, left, top, w, h, 3, 0x5CE1FF, 0xB87BFF, 0xCC)
+
+        // Row 1: Effective <Activity> MF: XXX.X ✯   |   vs. Max: YYY.Y ✯ (ZZ.Z%)
+        val r1Y = top + 5
+        val prefix = "Effective $sectionLabel MF: "
+        val valueStr = "${MagicFindCatalog.formatMf(breakdown.totalEffective)} ✯"
+        graphics.text(font, prefix, left + 9, r1Y, 0xFFE6EEF8.toInt(), true)
+        graphics.text(font, valueStr, left + 9 + font.width(prefix), r1Y, 0xFF66F0FF.toInt(), true)
+
+        val pctStr = String.format(Locale.US, "%.1f%%", ratio * 100.0)
+        val maxText = "vs. Max: ${MagicFindCatalog.formatMf(breakdown.totalMax)} ✯ ($pctStr)"
+        val maxX = right - font.width(maxText) - 9
+        if (maxX > left + 12 + font.width(prefix) + font.width(valueStr)) {
+            graphics.text(font, maxText, maxX, r1Y, 0xFFB5C4DC.toInt(), false)
+        }
+
+        // Row 2: Full-width rounded progress bar
+        drawSleekProgressBar(graphics, left + 9, top + 18, w - 18, 5, ratio)
+
+        // Row 3: 4 color-coded rounded breakdown pills (Global | Gear | Bestiary | Shards)
+        val pillsY = top + 27
+        val pillH = 14
+        val pillGap = 5
+        val bestiaryPillLabel = if (breakdown.bestiaryApplicable) {
+            "Bestiary: +${MagicFindCatalog.formatMf(breakdown.bestiaryMf)}"
+        } else {
+            "Bestiary: —"
+        }
+        val pills = listOf(
+            Triple(MfLoadoutGroup.GLOBAL, "Global: +${MagicFindCatalog.formatMf(breakdown.globalMf)}", if (breakdown.usingLiveGlobal) "Live Tab List MF baseline" else "Scanned global MF buffs"),
+            Triple(MfLoadoutGroup.GEAR, "Gear: +${MagicFindCatalog.formatMf(breakdown.gearMf)}", "Activity rods, weapons, armor & best owned pet"),
+            Triple(MfLoadoutGroup.BESTIARY, bestiaryPillLabel, if (breakdown.bestiaryApplicable) "Peak /be mob Magic Find in this tab" else "No mob-specific Bestiary in this sub-mode"),
+            Triple(MfLoadoutGroup.SHARDS, "Shards: +${MagicFindCatalog.formatMf(breakdown.shardsMf)}", "Activity Attribute Shards (/am)"),
+        )
+        val pillW = ((w - 18 - pillGap * 3) / 4).coerceAtLeast(48)
+        var px = left + 9
+        for ((grp, label, tip) in pills) {
+            val active = activeMfGroupFilter == grp
+            val hovered = isInside(mouseX, mouseY, px, pillsY, pillW, pillH)
+            val bg = when {
+                active -> argb(grp.accentColor and 0xFFFFFF, 0.30)
+                hovered -> argb(grp.accentColor and 0xFFFFFF, 0.18)
+                else -> 0x77121928
+            }
+            val border = if (active || hovered) grp.accentColor else argb(grp.accentColor and 0xFFFFFF, 0.55)
+            fillRounded(graphics, px, pillsY, pillW, pillH, 2, bg)
+            outlineRounded(graphics, px, pillsY, pillW, pillH, 2, border)
+            val trimmed = trimToWidth(label, pillW - 6)
+            graphics.text(
+                font,
+                trimmed,
+                px + (pillW - font.width(trimmed)) / 2,
+                pillsY + (pillH - font.lineHeight) / 2,
+                if (active) 0xFFFFFFFF.toInt() else grp.accentColor,
+                false,
+            )
+            if (hovered) {
+                pendingTooltip = listOf(
+                    Component.literal(label).withStyle { it.withColor(grp.accentColor and 0xFFFFFF) },
+                    Component.literal(tip).withStyle(ChatFormatting.GRAY),
+                    Component.literal("Click to filter by ${grp.label}").withStyle(ChatFormatting.YELLOW),
+                )
+            }
+            clickRegions += ClickRegion(px, pillsY, pillW, pillH) {
+                activeMfGroupFilter = if (activeMfGroupFilter == grp) null else grp
+                resetScroll()
+            }
+            px += pillW + pillGap
+        }
+
+        // Optional slim 1-line Ready Check footer tucked inside Hero Banner (ONLY shown if something owned is inactive / buff is off!)
+        if (hasReadyCheck) {
+            val rcY = top + 44
+            val rcText = "⚠ Ready Check: " + breakdown.readyCheckItems.joinToString("  •  ")
+            graphics.text(font, trimToWidth(rcText, w - 18), left + 10, rcY, 0xFFFFCA66.toInt(), false)
+        }
+
+        return top + h
+    }
+
+    /**
+     * Rounded-Glass Modern Loadout Card (matching approved 0.6.0 mockup):
+     * Sleek dark translucent rounded rectangle + subtle hairline border, crisp 16x16 item icon,
+     * clean title, value + right-aligned percentage, and thin rounded color-graded progress bar!
      */
     private fun renderSkyHanniCell(
         graphics: GuiGraphicsExtractor,
@@ -3309,50 +3680,66 @@ class SkydreamsScreen(
         val visibleBottom = minOf(y + h, clipBottom)
         val hovered = mouseX in x until (x + w) && mouseY in visibleTop until visibleBottom
 
-        if (hovered) {
-            graphics.fill(x - 2, y - 1, x + w + 2, y + h + 1, 0x44FFFFFF)
-        }
-
         val ratio = if (entry.maxMf > 0.0) (entry.currentMf / entry.maxMf).coerceIn(0.0, 1.0) else 0.0
-        val showIcon = cfg.showCardIcons
+        val cardBg = if (hovered) 0x881F293E.toInt() else 0x6E131926.toInt()
+        val cardBorder = when {
+            hovered -> resolveAccent(0xFF5CE1FF.toInt())
+            entry.status == CheckStatus.OBTAINED -> 0x6640A868
+            entry.status == CheckStatus.UPGRADEABLE -> 0x66B88E38
+            else -> 0x553B4B6B
+        }
+        fillRounded(graphics, x, y, w, h, 3, cardBg)
+        outlineRounded(graphics, x, y, w, h, 3, cardBorder)
 
-        // Row 1: Optional crisp item icon + title
-        val titleX = if (showIcon) x + 18 else x
+        val padX = 5
+        val showIcon = cfg.showCardIcons
+        val titleX = if (showIcon) x + padX + 18 else x + padX
         if (showIcon) {
-            graphics.fakeItem(entry.icon, x, y + 1)
+            graphics.fakeItem(entry.icon, x + padX, y + 4)
         }
         val titleColor = when (entry.status) {
-            CheckStatus.OBTAINED -> 0xFF5BFF6E.toInt()
-            CheckStatus.UPGRADEABLE -> 0xFFFFD866.toInt()
-            CheckStatus.MISSING -> 0xFF55DD66.toInt()
-            CheckStatus.UNSCANNED -> 0xFFAAB4C8.toInt()
+            CheckStatus.OBTAINED -> 0xFFEAF7EE.toInt()
+            CheckStatus.UPGRADEABLE -> 0xFFFFE49E.toInt()
+            CheckStatus.MISSING -> 0xFFD4DEEE.toInt()
+            CheckStatus.UNSCANNED -> 0xFF9EAAC0.toInt()
         }
-        val maxTitleW = (w - (titleX - x)).coerceAtLeast(24)
-        graphics.text(font, trimToWidth(entry.name, maxTitleW), titleX, y + 1, titleColor, true)
+        val inactiveTag = if (entry.inactiveWarning != null) "Inactive" else null
+        val tagW = if (inactiveTag != null) (font.width(inactiveTag) + 6) else 0
+        val maxTitleW = (x + w - padX - titleX - (if (tagW > 0) tagW + 3 else 0)).coerceAtLeast(24)
+        graphics.text(font, trimToWidth(entry.name, maxTitleW), titleX, y + 4, titleColor, true)
+
+        if (inactiveTag != null) {
+            val tx = x + w - padX - tagW
+            val ty = y + 3
+            fillRounded(graphics, tx, ty, tagW, 10, 1, 0x883A2810.toInt())
+            outlineRounded(graphics, tx, ty, tagW, 10, 1, 0xCCCF9840.toInt())
+            graphics.text(font, inactiveTag, tx + 3, ty + 1, 0xFFFFD67A.toInt(), false)
+        }
 
         // Row 2: Value text left + Percentage right
-        val valueY = y + 12
+        val valueY = y + 15
         val pctText = if (cfg.showPercentages) String.format(Locale.US, "%.1f%%", ratio * 100.0) else ""
         val pctW = if (pctText.isNotEmpty()) font.width(pctText) + 4 else 0
         val valColor = when (entry.status) {
-            CheckStatus.OBTAINED -> 0xFF66FF7A.toInt()
-            CheckStatus.UPGRADEABLE -> 0xFFE8E28A.toInt()
-            else -> 0xFF66D877.toInt()
+            CheckStatus.OBTAINED -> 0xFF66FF85.toInt()
+            CheckStatus.UPGRADEABLE -> 0xFFFFD866.toInt()
+            CheckStatus.MISSING -> 0xFFFF8080.toInt()
+            CheckStatus.UNSCANNED -> 0xFF8C96AA.toInt()
         }
-        val valueStr = trimToWidth(entry.bonusText, (w - (titleX - x) - pctW).coerceAtLeast(20))
-        graphics.text(font, valueStr, titleX, valueY, valColor, true)
+        val valueStr = trimToWidth(entry.bonusText, (x + w - padX - titleX - pctW).coerceAtLeast(20))
+        graphics.text(font, valueStr, titleX, valueY, valColor, false)
 
         if (pctText.isNotEmpty()) {
             val pctColor = when {
-                ratio >= 0.999 -> 0xFF5BFF6E.toInt()
-                ratio > 0.0 -> 0xFF8CFF78.toInt()
-                else -> 0xFF82B888.toInt()
+                ratio >= 0.999 -> 0xFF55FF7F.toInt()
+                ratio > 0.0 -> 0xFFFFD155.toInt()
+                else -> 0xFF8C96AA.toInt()
             }
-            graphics.text(font, pctText, x + w - font.width(pctText), valueY, pctColor, true)
+            graphics.text(font, pctText, x + w - padX - font.width(pctText), valueY, pctColor, false)
         }
 
-        // Row 3: Sleek 5px SkyHanni-style color-gradient progress bar
-        drawSleekProgressBar(graphics, x, y + 24, w, 5, ratio)
+        // Row 3: Sleek 4px rounded color-gradient progress bar
+        drawSleekProgressBar(graphics, x + padX, y + h - 7, w - padX * 2, 4, ratio)
 
         // Hover tooltip
         if (hovered && visibleBottom > visibleTop) {
@@ -3373,14 +3760,132 @@ class SkydreamsScreen(
         ratio: Double,
     ) {
         val clamped = ratio.coerceIn(0.0, 1.0)
-        // Dark translucent track with subtle crimson empty tint (matches SkyHanni /ff 0.0% bars!)
-        val trackBg = if (clamped <= 0.001) 0x99421316.toInt() else 0x88141820.toInt()
-        graphics.fill(x, y, x + w, y + h, trackBg)
+        val trackBg = if (clamped <= 0.001) 0x8838151B.toInt() else 0x880D121C.toInt()
+        fillRounded(graphics, x, y, w, h, 1, trackBg)
         val fillW = (w * clamped).roundToInt()
         if (fillW > 0) {
-            graphics.fill(x, y, x + fillW, y + h, skyHanniBarColor(clamped))
+            fillRounded(graphics, x, y, fillW, h, 1, skyHanniBarColor(clamped))
         }
-        graphics.outline(x, y, w, h, 0xAA0A0D12.toInt())
+    }
+
+    private fun fillRounded(graphics: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, radius: Int, color: Int) {
+        if (w <= 0 || h <= 0) return
+        val r = radius.coerceAtMost(minOf(w, h) / 2)
+        if (r <= 0) {
+            graphics.fill(x, y, x + w, y + h, color)
+            return
+        }
+        if (r == 1) {
+            if (w <= 2 || h <= 2) {
+                graphics.fill(x, y, x + w, y + h, color)
+                return
+            }
+            graphics.fill(x + 1, y, x + w - 1, y + 1, color)
+            graphics.fill(x, y + 1, x + w, y + h - 1, color)
+            graphics.fill(x + 1, y + h - 1, x + w - 1, y + h, color)
+            return
+        }
+        if (r == 2) {
+            graphics.fill(x + 2, y, x + w - 2, y + 1, color)
+            graphics.fill(x + 1, y + 1, x + w - 1, y + 2, color)
+            graphics.fill(x, y + 2, x + w, y + h - 2, color)
+            graphics.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, color)
+            graphics.fill(x + 2, y + h - 1, x + w - 2, y + h, color)
+            return
+        }
+        if (r == 3) {
+            graphics.fill(x + 3, y, x + w - 3, y + 1, color)
+            graphics.fill(x + 1, y + 1, x + w - 1, y + 2, color)
+            graphics.fill(x + 1, y + 2, x + w - 1, y + 3, color)
+            graphics.fill(x, y + 3, x + w, y + h - 3, color)
+            graphics.fill(x + 1, y + h - 3, x + w - 1, y + h - 2, color)
+            graphics.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, color)
+            graphics.fill(x + 3, y + h - 1, x + w - 3, y + h, color)
+            return
+        }
+        // r >= 4
+        graphics.fill(x + 3, y, x + w - 3, y + 1, color)
+        graphics.fill(x + 2, y + 1, x + w - 2, y + 2, color)
+        graphics.fill(x + 1, y + 2, x + w - 1, y + 3, color)
+        graphics.fill(x, y + 3, x + w, y + h - 3, color)
+        graphics.fill(x + 1, y + h - 3, x + w - 1, y + h - 2, color)
+        graphics.fill(x + 2, y + h - 2, x + w - 2, y + h - 1, color)
+        graphics.fill(x + 3, y + h - 1, x + w - 3, y + h, color)
+    }
+
+    private fun outlineRounded(graphics: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, radius: Int, color: Int) {
+        if (w < 6 || h < 6 || radius <= 0) {
+            graphics.outline(x, y, w, h, color)
+            return
+        }
+        val r = radius.coerceIn(1, 3)
+        if (r == 1) {
+            graphics.fill(x + 1, y, x + w - 1, y + 1, color)
+            graphics.fill(x + 1, y + h - 1, x + w - 1, y + h, color)
+            graphics.fill(x, y + 1, x + 1, y + h - 1, color)
+            graphics.fill(x + w - 1, y + 1, x + w, y + h - 1, color)
+            return
+        }
+        // Clean 2-3px chamfered/rounded crisp outline
+        graphics.fill(x + 2, y, x + w - 2, y + 1, color)
+        graphics.fill(x + 2, y + h - 1, x + w - 2, y + h, color)
+        graphics.fill(x, y + 2, x + 1, y + h - 2, color)
+        graphics.fill(x + w - 1, y + 2, x + w, y + h - 2, color)
+        graphics.fill(x + 1, y + 1, x + 2, y + 2, color)
+        graphics.fill(x + w - 2, y + 1, x + w - 1, y + 2, color)
+        graphics.fill(x + 1, y + h - 2, x + 2, y + h - 1, color)
+        graphics.fill(x + w - 2, y + h - 2, x + w - 1, y + h - 1, color)
+    }
+
+    private fun outlineGradientRounded(
+        graphics: GuiGraphicsExtractor,
+        x: Int,
+        y: Int,
+        w: Int,
+        h: Int,
+        radius: Int,
+        leftRgb: Int,
+        rightRgb: Int,
+        alphaFraction: Double,
+    ) {
+        val alpha = (alphaFraction.coerceIn(0.0, 1.0) * 255.0).roundToInt().coerceIn(0, 255)
+        outlineGradientRounded(graphics, x, y, w, h, radius, leftRgb, rightRgb, alpha)
+    }
+
+    private fun outlineGradientRounded(
+        graphics: GuiGraphicsExtractor,
+        x: Int,
+        y: Int,
+        w: Int,
+        h: Int,
+        radius: Int,
+        leftRgb: Int,
+        rightRgb: Int,
+        alpha: Int,
+    ) {
+        if (w < 8 || h < 8) return
+        val a = (alpha.coerceIn(0, 255)) shl 24
+        val stops = intArrayOf(leftRgb, rightRgb)
+        val steps = 16
+        val startX = x + 2
+        val spanW = (w - 4).coerceAtLeast(1)
+        for (i in 0 until steps) {
+            val sx = startX + (spanW * i) / steps
+            val ex = startX + (spanW * (i + 1)) / steps
+            val t = i.toDouble() / (steps - 1).toDouble()
+            val col = a or sampleGradient(stops, t)
+            graphics.fill(sx, y, ex, y + 1, col)
+            graphics.fill(sx, y + h - 1, ex, y + h, col)
+        }
+        val leftCol = a or (leftRgb and 0xFFFFFF)
+        val rightCol = a or (rightRgb and 0xFFFFFF)
+        graphics.fill(x, y + 2, x + 1, y + h - 2, leftCol)
+        graphics.fill(x + w - 1, y + 2, x + w, y + h - 2, rightCol)
+        // Corner pixels
+        graphics.fill(x + 1, y + 1, x + 2, y + 2, leftCol)
+        graphics.fill(x + 1, y + h - 2, x + 2, y + h - 1, leftCol)
+        graphics.fill(x + w - 2, y + 1, x + w - 1, y + 2, rightCol)
+        graphics.fill(x + w - 2, y + h - 2, x + w - 1, y + h - 1, rightCol)
     }
 
     /**
@@ -3455,6 +3960,9 @@ class SkydreamsScreen(
             Component.literal("${entry.status.symbol} ${entry.status.label}  (${entry.bonusText})").withStyle(statusFmt),
             Component.literal(entry.detail).withStyle(ChatFormatting.GRAY),
         )
+        entry.inactiveWarning?.let { warn ->
+            lines += Component.literal("⚠ $warn (owned — currently inactive)").withStyle(ChatFormatting.GOLD)
+        }
         entry.clickableHint?.let { hint ->
             lines += Component.literal(hint).withStyle(ChatFormatting.YELLOW)
         }
@@ -3468,7 +3976,7 @@ class SkydreamsScreen(
         obtained: Int,
         upgrade: Int,
         missing: Int,
-    ) {
+    ): Int {
         val parts = listOf(
             "✓$obtained" to 0xFF55FF7F.toInt(),
             "  " to 0xFF000000.toInt(),
@@ -3484,6 +3992,7 @@ class SkydreamsScreen(
             }
             x += font.width(text)
         }
+        return totalW
     }
 
     private fun drawFilterPill(
@@ -3515,8 +4024,13 @@ class SkydreamsScreen(
                 else -> 0xFF161B27.toInt()
             }
         }
-        graphics.fill(x, y, x + chipW, y + chipH, bg)
-        graphics.outline(x, y, chipW, chipH, if (selected) borderColor else if (isModern) 0x66405070 else 0xFF2B3447.toInt())
+        if (isModern) {
+            fillRounded(graphics, x, y, chipW, chipH, 2, bg)
+            outlineRounded(graphics, x, y, chipW, chipH, 2, if (selected) borderColor else 0x66405070)
+        } else {
+            graphics.fill(x, y, x + chipW, y + chipH, bg)
+            graphics.outline(x, y, chipW, chipH, if (selected) borderColor else 0xFF2B3447.toInt())
+        }
 
         var tx = x + 5
         val ty = y + (chipH - font.lineHeight) / 2
@@ -3555,6 +4069,1238 @@ class SkydreamsScreen(
         val g = (((argb shr 8) and 0xFF) * 0.55).roundToInt()
         val b = ((argb and 0xFF) * 0.55).roundToInt()
         return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // MINING OVERVIEW + MINING HELPER (71-STEP PROGRESSION CHECKLIST)
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    private fun renderMiningTab(
+        graphics: GuiGraphicsExtractor,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
+        if (activeMiningSection == MiningSection.HELPER) {
+            renderMiningHelper(graphics, left, top, right, bottom, mouseX, mouseY)
+        } else {
+            renderMiningOverview(graphics, left, top, right, bottom, mouseX, mouseY)
+        }
+    }
+
+    private fun renderMiningOverview(
+        graphics: GuiGraphicsExtractor,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
+        val isModern = SkydreamsConfig.data.uiStyle == UiStyle.MODERN
+        val profile = MiningProfile.data
+        val live = MiningProfile.live
+        val w = right - left
+
+        // Row 1: Header ("Mining") + HOTM / Mining Skill pills + "Mining Helper ->" shortcut button
+        graphics.text(font, "Mining", left, top + 1, MiningSection.OVERVIEW.accentColor, true)
+        var tagX = left + font.width("Mining") + 8
+        if (profile.hotmLevel > 0) {
+            val ht = "HOTM ${profile.hotmLevel}"
+            val hw = font.width(ht) + 8
+            fillRounded(graphics, tagX, top - 1, hw, 13, 2, 0x88241936.toInt())
+            outlineRounded(graphics, tagX, top - 1, hw, 13, 2, 0xAA9A6CE0.toInt())
+            graphics.text(font, ht, tagX + 4, top + 1, 0xFFD8A8FF.toInt(), false)
+            tagX += hw + 4
+        }
+        if (profile.miningLevel > 0) {
+            val mt = "Mining ${profile.miningLevel}"
+            val mw = font.width(mt) + 8
+            fillRounded(graphics, tagX, top - 1, mw, 13, 2, 0x88152936.toInt())
+            outlineRounded(graphics, tagX, top - 1, mw, 13, 2, 0xAA4CE8D0.toInt())
+            graphics.text(font, mt, tagX + 4, top + 1, 0xFF75F5E0.toInt(), false)
+        }
+
+        // Right-side quick jump button into Mining Helper
+        val evaluated = MiningHelperCatalog.evaluateAll(profile)
+        val helperDone = evaluated.count { it.done }
+        val helperBtnLabel = "Mining Helper ($helperDone/71) →"
+        val helperBtnW = font.width(helperBtnLabel) + 12
+        val helperBtnX = right - helperBtnW
+        val helperBtnHover = isInside(mouseX, mouseY, helperBtnX, top - 2, helperBtnW, 15)
+        fillRounded(graphics, helperBtnX, top - 2, helperBtnW, 15, 2, if (helperBtnHover) 0xBB1E4548.toInt() else 0x88132B30.toInt())
+        outlineRounded(graphics, helperBtnX, top - 2, helperBtnW, 15, 2, if (helperBtnHover) 0xFF55F5DC.toInt() else 0xAA3D9E92.toInt())
+        graphics.text(font, helperBtnLabel, helperBtnX + 6, top + 1, 0xFF8CFFF0.toInt(), false)
+        clickRegions += ClickRegion(helperBtnX, top - 2, helperBtnW, 15) {
+            activeMiningSection = MiningSection.HELPER
+            miningExpanded = true
+            resetScroll()
+        }
+
+        // Compute scrollable body (in case window is short on smaller GUI scales)
+        val listTop = top + 18
+        val listBottom = bottom
+        val listHeight = (listBottom - listTop).coerceAtLeast(40)
+        val statsHeroH = 104
+        val gridGap = 8
+        val cardH = 74
+        val totalContentH = statsHeroH + 10 + cardH * 2 + gridGap + 14
+        maxScroll = (totalContentH - listHeight).coerceAtLeast(0)
+        targetScroll = targetScroll.coerceIn(0.0, maxScroll.toDouble())
+        visualScroll = visualScroll.coerceIn(0.0, maxScroll.toDouble())
+        val scrollPx = visualScroll.roundToInt()
+
+        val areaRight = if (maxScroll > 0) right - 9 else right
+        val areaW = (areaRight - left).coerceAtLeast(180)
+
+        graphics.enableScissor(left, listTop, areaRight + 1, listBottom)
+        var y = listTop - scrollPx
+
+        // ─── HERO PANEL: 3 Constant-Stat Completion Bars (Official 0.28 Optimal Permanent Max) ───
+        if (isModern) {
+            fillRounded(graphics, left, y, areaW, statsHeroH, 3, 0xB8101624.toInt())
+            outlineGradientRounded(graphics, left, y, areaW, statsHeroH, 3, 0x4CE8D0, 0x9B6BFF, 0xCC)
+        } else {
+            graphics.fill(left, y, left + areaW, y + statsHeroH, 0xFF131824.toInt())
+            graphics.outline(left, y, areaW, statsHeroH, 0xFF31445E.toInt())
+        }
+
+        val curPristine = live.livePristine ?: profile.lastPristine.takeIf { it >= 0.0 }
+        val curFortune = live.liveMiningFortune ?: profile.lastMiningFortune.takeIf { it >= 0.0 }
+        val curSpeed = live.liveMiningSpeed ?: profile.lastMiningSpeed.takeIf { it >= 0.0 }
+
+        graphics.text(font, "MINING STATS  (OPTIMAL PERMANENT CAPS)", left + 10, y + 7, 0xFF8FA8C8.toInt(), false)
+        val hintRight = if (curPristine == null && curFortune == null && curSpeed == null) {
+            "Open /stats or Tab in Mining Island"
+        } else {
+            "Hover bars for Theoretical Max"
+        }
+        graphics.text(font, hintRight, left + areaW - font.width(hintRight) - 10, y + 7, 0xFF6B7D99.toInt(), false)
+
+        drawMiningStatBar(
+            graphics = graphics,
+            x = left + 10,
+            y = y + 21,
+            w = areaW - 20,
+            symbol = "✧",
+            label = "Pristine",
+            current = curPristine,
+            optimalMax = MiningHelperCatalog.PRISTINE_OPTIMAL_MAX,
+            barRgb = 0xD866FF,
+            labelColor = 0xFFE29BFF.toInt(),
+            tooltipLines = listOf(
+                Component.literal("✧ Pristine").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD),
+                Component.literal("Optimal Permanent Max: 14.8 ✧").withStyle(ChatFormatting.GREEN),
+                Component.literal("  Prismatic V (2.5) • Divine Drill Topaz (2.2) • 4× Divan Topaz (8.0)").withStyle(ChatFormatting.GRAY),
+                Component.literal("  Relic/Artifact Topaz (1.0) • Mining Master X (1.0) • Blue Cheese (0.1)").withStyle(ChatFormatting.GRAY),
+                Component.literal("Theoretical Max: 21.35 ✧").withStyle(ChatFormatting.AQUA),
+                Component.literal("  +4.0 Glacite Golem (4 Corpses) • +2.2 Gemstone Infusion • +0.25 Pendant • +0.1 Potato").withStyle(ChatFormatting.DARK_GRAY),
+            ),
+            clipTop = listTop,
+            clipBottom = listBottom,
+            mouseX = mouseX,
+            mouseY = mouseY,
+        )
+
+        drawMiningStatBar(
+            graphics = graphics,
+            x = left + 10,
+            y = y + 48,
+            w = areaW - 20,
+            symbol = "☘",
+            label = "Mining Fortune",
+            current = curFortune,
+            optimalMax = MiningHelperCatalog.FORTUNE_OPTIMAL_MAX,
+            barRgb = 0xFFB838,
+            labelColor = 0xFFFFD166.toInt(),
+            tooltipLines = listOf(
+                Component.literal("☘ Mining Fortune").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                Component.literal("Optimal Permanent Max: 1,812 ☘").withStyle(ChatFormatting.GREEN),
+                Component.literal("  Mining 60 (240) • Collections (17) • HOTM (250) • Shards (35)").withStyle(ChatFormatting.GRAY),
+                Component.literal("  Divan's Armor+Pendant+Gems+Coatings+Jaded (773) • Equipment (71) • Drill (420)").withStyle(ChatFormatting.GRAY),
+                Component.literal("Pure-Fortune Swap (Scatha + Sunny Side + 3rd Jade): 2,134.5 ☘").withStyle(ChatFormatting.YELLOW),
+                Component.literal("Theoretical Max (Maniac Miner + Cold + Events): 3,530.5 ☘").withStyle(ChatFormatting.AQUA),
+            ),
+            clipTop = listTop,
+            clipBottom = listBottom,
+            mouseX = mouseX,
+            mouseY = mouseY,
+        )
+
+        drawMiningStatBar(
+            graphics = graphics,
+            x = left + 10,
+            y = y + 75,
+            w = areaW - 20,
+            symbol = "⸕",
+            label = "Mining Speed",
+            current = curSpeed,
+            optimalMax = MiningHelperCatalog.SPEED_OPTIMAL_MAX,
+            barRgb = 0x4CE8D0,
+            labelColor = 0xFF66F5E0.toInt(),
+            tooltipLines = listOf(
+                Component.literal("⸕ Mining Speed").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                Component.literal("Optimal Permanent Max (Divan's): 8,541 ⸕").withStyle(ChatFormatting.GREEN),
+                Component.literal("  HOTM (3,000) • Divan's Drill+Amber Engine+Eff X+Coating+Gems (3,400)").withStyle(ChatFormatting.GRAY),
+                Component.literal("  Divan's Armor+8× Amber+Jaded (1,360) • Blue Cheese (60) • Eq/Acc/Islands (721)").withStyle(ChatFormatting.GRAY),
+                Component.literal("Theoretical Flat Max (Flowstate + Mineshafts + Events): 11,560 ⸕").withStyle(ChatFormatting.YELLOW),
+                Component.literal("With Mining Speed Boost (+300%): 46,240 ⸕").withStyle(ChatFormatting.LIGHT_PURPLE),
+            ),
+            clipTop = listTop,
+            clipBottom = listBottom,
+            mouseX = mouseX,
+            mouseY = mouseY,
+        )
+
+        y += statsHeroH + 10
+
+        // ─── 2×2 LIVE MINING LOADOUT GRID (DRILL, PET, ARMOR, EQUIPMENT) ─────────
+        val colW = (areaW - gridGap) / 2
+        val rightColX = left + colW + gridGap
+
+        renderMiningDrillCard(graphics, left, y, colW, cardH, profile.bestDrill, listTop, listBottom, mouseX, mouseY)
+        renderMiningPetCard(graphics, rightColX, y, colW, cardH, profile.activeMiningPet, profile.ownedMiningPets.values.toList(), listTop, listBottom, mouseX, mouseY)
+
+        y += cardH + gridGap
+
+        renderMiningArmorCard(graphics, left, y, colW, cardH, profile.armorPieces, listTop, listBottom, mouseX, mouseY)
+        renderMiningEquipmentCard(graphics, rightColX, y, colW, cardH, profile.equipmentPieces, listTop, listBottom, mouseX, mouseY)
+
+        graphics.disableScissor()
+
+        // Draggable scrollbar if needed
+        if (maxScroll > 0) {
+            scrollTrackX = right - 5
+            scrollTrackTop = listTop
+            scrollTrackHeight = listHeight
+            scrollThumbHeight = max(20, (listHeight.toDouble() * listHeight / totalContentH).toInt()).coerceAtMost(listHeight)
+            val thumbY = listTop + ((listHeight - scrollThumbHeight) * (visualScroll / maxScroll)).roundToInt()
+            graphics.fill(scrollTrackX, listTop, scrollTrackX + 4, listBottom, 0x44000000)
+            graphics.fill(scrollTrackX, thumbY, scrollTrackX + 4, thumbY + scrollThumbHeight, 0x994CE8D0.toInt())
+        } else {
+            scrollTrackHeight = 0
+        }
+    }
+
+    private fun drawMiningStatBar(
+        graphics: GuiGraphicsExtractor,
+        x: Int,
+        y: Int,
+        w: Int,
+        symbol: String,
+        label: String,
+        current: Double?,
+        optimalMax: Double,
+        barRgb: Int,
+        labelColor: Int,
+        tooltipLines: List<Component>,
+        clipTop: Int,
+        clipBottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
+        val rowH = 22
+        val visTop = max(y, clipTop)
+        val visBot = minOf(y + rowH, clipBottom)
+        val hovered = mouseX in x until (x + w) && mouseY in visTop until visBot
+        if (hovered && visBot > visTop) {
+            pendingTooltip = tooltipLines
+        }
+
+        val curVal = current ?: 0.0
+        val ratio = (curVal / optimalMax).coerceIn(0.0, 1.0)
+        val curText = if (current == null) "—" else formatMiningNum(curVal)
+        val maxText = formatMiningNum(optimalMax)
+        val pctText = String.format(Locale.US, "%.1f%%", ratio * 100.0)
+
+        graphics.text(font, "$symbol $label", x, y, labelColor, true)
+        val rightStr = "$curText / $maxText $symbol  ($pctText)"
+        val rightColor = when {
+            current == null -> 0xFF8C96AA.toInt()
+            ratio >= 0.999 -> 0xFF55FF7F.toInt()
+            else -> 0xFFE6EEF8.toInt()
+        }
+        graphics.text(font, rightStr, x + w - font.width(rightStr), y, rightColor, false)
+
+        // Rounded track + colored gradient fill
+        val barY = y + 11
+        val barH = 7
+        fillRounded(graphics, x, barY, w, barH, 2, 0xAA0A0F1A.toInt())
+        outlineRounded(graphics, x, barY, w, barH, 2, if (hovered) (0xCC shl 24) or barRgb else 0x553A4B66)
+        val fillW = ((w - 2) * ratio).roundToInt()
+        if (fillW > 0) {
+            fillRounded(graphics, x + 1, barY + 1, fillW, barH - 2, 1, (0xFF shl 24) or barRgb)
+        }
+    }
+
+    private fun renderMiningDrillCard(
+        graphics: GuiGraphicsExtractor,
+        x: Int,
+        y: Int,
+        w: Int,
+        h: Int,
+        drill: ScannedDrill,
+        clipTop: Int,
+        clipBottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
+        val visTop = max(y, clipTop)
+        val visBot = minOf(y + h, clipBottom)
+        val hovered = mouseX in x until (x + w) && mouseY in visTop until visBot
+        drawMiningCardFrame(graphics, x, y, w, h, 0xFF5CE1FF.toInt(), hovered)
+
+        graphics.text(font, "DRILL", x + 9, y + 6, 0xFF5CE1FF.toInt(), true)
+        val icon = MagicFindIcons.resolve("mining_drill", Items.DIAMOND_PICKAXE, drill.skyblockId.ifBlank { "DIVAN_DRILL" })
+        graphics.fakeItem(icon, x + 8, y + 19)
+
+        val textX = x + 29
+        val textW = (w - 37).coerceAtLeast(60)
+        if (drill.skyblockId.isBlank()) {
+            graphics.text(font, "No Drill Scanned", textX, y + 20, 0xFF8C96AA.toInt(), false)
+            graphics.text(font, trimToWidth("Hold drill & click Refresh", textW), textX, y + 32, 0xFF6B7B99.toInt(), false)
+            return
+        }
+
+        val nameCol = rarityColor(drill.rarity)
+        graphics.text(font, trimToWidth(drill.displayName, textW), textX, y + 19, nameCol, true)
+
+        val partLine = buildList {
+            if (drill.engineName.isNotBlank()) add(drill.engineName.replace(" Engine", ""))
+            if (drill.fuelTankName.isNotBlank()) add(drill.fuelTankName.replace(" Fuel Tank", " Tank"))
+            if (drill.upgradeModuleName.isNotBlank()) add(drill.upgradeModuleName.replace(" Omelette", ""))
+        }.joinToString(" • ").ifBlank { "No drill parts detected" }
+        graphics.text(font, trimToWidth(partLine, textW), textX, y + 31, 0xFFB5C4DC.toInt(), false)
+
+        val eff = drill.enchantments["efficiency"] ?: 0
+        val pris = drill.enchantments["prismatic"] ?: 0
+        val fort = drill.enchantments["fortune"] ?: 0
+        val flow = drill.enchantments["ultimate_flowstate"] ?: drill.enchantments["flowstate"] ?: 0
+        val enchLine = buildList {
+            if (eff > 0) add("Eff $eff")
+            if (pris > 0) add("Pris $pris")
+            if (fort > 0) add("Fort $fort")
+            if (flow > 0) add("Flow $flow")
+            if (drill.powderCoated) add("Coated")
+            if (drill.polarvoidBooks > 0) add("PV ${drill.polarvoidBooks}/5")
+        }.joinToString(" • ").ifBlank { "Enchants: none" }
+        graphics.text(font, trimToWidth(enchLine, w - 18), x + 9, y + 46, 0xFF8CFFA8.toInt(), false)
+
+        val perfectCount = drill.gemstones.values.count { it.endsWith(":PERFECT") }
+        val gemLine = if (drill.gemstones.isEmpty()) {
+            "Gemstones: none"
+        } else {
+            "Gems: ${drill.gemstones.size} socketed ($perfectCount Perfect)" + if (drill.recombobulated) " • Recomb" else ""
+        }
+        graphics.text(font, trimToWidth(gemLine, w - 18), x + 9, y + 58, 0xFFD8A8FF.toInt(), false)
+
+        if (hovered && visBot > visTop) {
+            val lines = mutableListOf<Component>(
+                Component.literal(drill.displayName).withStyle { it.withColor(nameCol and 0xFFFFFF).withBold(true) },
+            )
+            if (drill.reforge.isNotBlank()) lines += Component.literal("Reforge: ${drill.reforge}").withStyle(ChatFormatting.BLUE)
+            if (drill.engineName.isNotBlank()) lines += Component.literal("Engine: ${drill.engineName}").withStyle(ChatFormatting.GOLD)
+            if (drill.fuelTankName.isNotBlank()) lines += Component.literal("Tank: ${drill.fuelTankName}").withStyle(ChatFormatting.AQUA)
+            if (drill.upgradeModuleName.isNotBlank()) lines += Component.literal("Omelette: ${drill.upgradeModuleName}").withStyle(ChatFormatting.GREEN)
+            if (drill.powerScroll.isNotBlank()) lines += Component.literal("Scroll: ${drill.powerScroll}").withStyle(ChatFormatting.YELLOW)
+            if (drill.gemstones.isNotEmpty()) {
+                lines += Component.literal("Gems: " + drill.gemstones.values.joinToString(", ")).withStyle(ChatFormatting.LIGHT_PURPLE)
+            }
+            pendingTooltip = lines
+        }
+    }
+
+    private fun renderMiningPetCard(
+        graphics: GuiGraphicsExtractor,
+        x: Int,
+        y: Int,
+        w: Int,
+        h: Int,
+        pet: ScannedMiningPet,
+        ownedPets: List<ScannedMiningPet>,
+        clipTop: Int,
+        clipBottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
+        val visTop = max(y, clipTop)
+        val visBot = minOf(y + h, clipBottom)
+        val hovered = mouseX in x until (x + w) && mouseY in visTop until visBot
+        drawMiningCardFrame(graphics, x, y, w, h, 0xFF66E8FF.toInt(), hovered)
+
+        graphics.text(font, "PET", x + 9, y + 6, 0xFF66E8FF.toInt(), true)
+        val petIconKey = if (pet.petType.isNotBlank()) "mining_pet_${pet.petType.lowercase()}" else "mining_pet_active"
+        val icon = MagicFindIcons.resolve(petIconKey, Items.BONE)
+        graphics.fakeItem(icon, x + 8, y + 19)
+
+        val textX = x + 29
+        val textW = (w - 37).coerceAtLeast(60)
+        if (pet.petType.isBlank()) {
+            graphics.text(font, "No Mining Pet Scanned", textX, y + 20, 0xFF8C96AA.toInt(), false)
+            graphics.text(font, trimToWidth("Open /pets to auto-scan", textW), textX, y + 32, 0xFF6B7B99.toInt(), false)
+            return
+        }
+
+        val petColor = rarityColor(pet.rarity)
+        graphics.text(font, trimToWidth(pet.displayName.ifBlank { pet.petType }, textW), textX, y + 19, petColor, true)
+        val heldText = if (pet.heldItemName.isNotBlank()) "Held: ${pet.heldItemName}" else "Held Item: None"
+        graphics.text(font, trimToWidth(heldText, textW), textX, y + 31, 0xFFFFD166.toInt(), false)
+
+        val perkHint = when (pet.petType) {
+            "SCATHA" -> "Gemstone Fortune + Wormhole + Mining Fortune"
+            "GLACITE_GOLEM" -> "+1 Pristine per Frozen Corpse in Shafts"
+            "BAL" -> "+2-3 Pristine in Magma Fields • Heat Immunity"
+            "MOLE" -> "+150 Mining Speed • Treasure Hunter"
+            else -> "Owned Mining Pets: ${ownedPets.size}"
+        }
+        graphics.text(font, trimToWidth(perkHint, w - 18), x + 9, y + 46, 0xFF98A6BE.toInt(), false)
+
+        val ownedSummary = if (ownedPets.isNotEmpty()) {
+            "Scanned: " + ownedPets.joinToString(", ") { it.petType.lowercase().replace("_", " ").replaceFirstChar { c -> c.uppercase() } }
+        } else {
+            "Open /pets to scan all mining pets"
+        }
+        graphics.text(font, trimToWidth(ownedSummary, w - 18), x + 9, y + 58, 0xFF6EC8FF.toInt(), false)
+
+        if (hovered && visBot > visTop) {
+            val lines = mutableListOf<Component>(
+                Component.literal(pet.displayName.ifBlank { pet.petType }).withStyle { it.withColor(petColor and 0xFFFFFF).withBold(true) },
+                Component.literal(heldText).withStyle(ChatFormatting.GOLD),
+            )
+            if (ownedPets.isNotEmpty()) {
+                lines += Component.literal("Owned Mining Pets:").withStyle(ChatFormatting.AQUA)
+                for (op in ownedPets) {
+                    val hi = if (op.heldItemName.isNotBlank()) " (${op.heldItemName})" else ""
+                    lines += Component.literal(" • ${op.displayName}$hi").withStyle(ChatFormatting.GRAY)
+                }
+            }
+            pendingTooltip = lines
+        }
+    }
+
+    private fun renderMiningArmorCard(
+        graphics: GuiGraphicsExtractor,
+        x: Int,
+        y: Int,
+        w: Int,
+        h: Int,
+        armor: Map<String, ScannedArmorPiece>,
+        clipTop: Int,
+        clipBottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
+        val visTop = max(y, clipTop)
+        val visBot = minOf(y + h, clipBottom)
+        val hovered = mouseX in x until (x + w) && mouseY in visTop until visBot
+        drawMiningCardFrame(graphics, x, y, w, h, 0xFF55FFAA.toInt(), hovered)
+
+        val count = armor.size
+        graphics.text(font, "ARMOR ($count/4)", x + 9, y + 6, 0xFF55FFAA.toInt(), true)
+
+        val slots = listOf(
+            "HEAD" to Items.GOLDEN_HELMET,
+            "CHEST" to Items.GOLDEN_CHESTPLATE,
+            "LEGS" to Items.GOLDEN_LEGGINGS,
+            "FEET" to Items.GOLDEN_BOOTS,
+        )
+        var ix = x + 9
+        for ((slotKey, fallback) in slots) {
+            val piece = armor[slotKey]
+            val slotBg = if (piece != null) 0x88162922.toInt() else 0x55101520
+            fillRounded(graphics, ix, y + 19, 18, 18, 2, slotBg)
+            outlineRounded(graphics, ix, y + 19, 18, 18, 2, if (piece != null) 0xAA55FFAA.toInt() else 0x443A4864)
+            if (piece != null) {
+                val icon = MagicFindIcons.resolve("mining_armor_${slotKey.lowercase()}", fallback, piece.skyblockId)
+                graphics.fakeItem(icon, ix + 1, y + 20)
+            }
+            ix += 21
+        }
+
+        if (count == 0) {
+            graphics.text(font, trimToWidth("Wear Divan's or open Wardrobe", w - 18), x + 9, y + 44, 0xFF8C96AA.toInt(), false)
+            return
+        }
+
+        val pieces = armor.values.toList()
+        val jadedCount = pieces.count { it.reforge.equals("Jaded", true) }
+        val recombCount = pieces.count { it.recombobulated }
+        val coatedCount = pieces.count { it.powderCoated }
+        val perfJade = pieces.sumOf { it.countGemsAtLeast("JADE", "PERFECT") }
+        val perfAmber = pieces.sumOf { it.countGemsAtLeast("AMBER", "PERFECT") }
+        val perfTopaz = pieces.sumOf { it.countGemsAtLeast("TOPAZ", "PERFECT") }
+
+        val line1 = "Jaded $jadedCount/4 • Recomb $recombCount/4 • Coated $coatedCount/4"
+        val line2 = "Perfect: $perfJade Jade • $perfAmber Amber • $perfTopaz Topaz"
+        graphics.text(font, trimToWidth(line1, w - 18), x + 9, y + 44, 0xFFE2ECFF.toInt(), false)
+        graphics.text(font, trimToWidth(line2, w - 18), x + 9, y + 57, 0xFFD8A8FF.toInt(), false)
+
+        if (hovered && visBot > visTop) {
+            val lines = mutableListOf<Component>(
+                Component.literal("Mining Armor ($count/4)").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
+            )
+            for ((slotKey, _) in slots) {
+                val p = armor[slotKey]
+                if (p != null) {
+                    val gems = p.gemstones.values.count { it.endsWith(":PERFECT") }
+                    val coat = if (p.powderCoated) " • Coated" else ""
+                    lines += Component.literal(" • ${p.displayName} ($gems Perfect$coat)").withStyle(ChatFormatting.GRAY)
+                } else {
+                    lines += Component.literal(" • $slotKey: Not scanned").withStyle(ChatFormatting.DARK_GRAY)
+                }
+            }
+            pendingTooltip = lines
+        }
+    }
+
+    private fun renderMiningEquipmentCard(
+        graphics: GuiGraphicsExtractor,
+        x: Int,
+        y: Int,
+        w: Int,
+        h: Int,
+        eq: Map<String, ScannedEquipmentPiece>,
+        clipTop: Int,
+        clipBottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
+        val visTop = max(y, clipTop)
+        val visBot = minOf(y + h, clipBottom)
+        val hovered = mouseX in x until (x + w) && mouseY in visTop until visBot
+        drawMiningCardFrame(graphics, x, y, w, h, 0xFFB87BFF.toInt(), hovered)
+
+        val count = eq.size
+        graphics.text(font, "EQUIPMENT ($count/4)", x + 9, y + 6, 0xFFB87BFF.toInt(), true)
+
+        val slots = listOf(
+            "NECKLACE" to Items.GOLD_NUGGET,
+            "CLOAK" to Items.LAPIS_LAZULI,
+            "BELT" to Items.EMERALD,
+            "GLOVES" to Items.IRON_INGOT,
+        )
+        var ix = x + 9
+        for ((slotKey, fallback) in slots) {
+            val piece = eq[slotKey]
+            val slotBg = if (piece != null) 0x88241936.toInt() else 0x55101520
+            fillRounded(graphics, ix, y + 19, 18, 18, 2, slotBg)
+            outlineRounded(graphics, ix, y + 19, 18, 18, 2, if (piece != null) 0xAAB87BFF.toInt() else 0x443A4864)
+            if (piece != null) {
+                val icon = MagicFindIcons.resolve("mining_eq_${slotKey.lowercase()}", fallback, piece.skyblockId)
+                graphics.fakeItem(icon, ix + 1, y + 20)
+            }
+            ix += 21
+        }
+
+        if (count == 0) {
+            graphics.text(font, trimToWidth("Open /eq to auto-scan equipment", w - 18), x + 9, y + 44, 0xFF8C96AA.toInt(), false)
+            return
+        }
+
+        val pieces = eq.values.toList()
+        val blazingCount = pieces.count { it.reforge.equals("Blazing", true) }
+        val recombCount = pieces.count { it.recombobulated }
+        val namesLine = slots.mapNotNull { (k, _) ->
+            eq[k]?.displayName?.replace("Blazing ", "")?.replace("Royal ", "")?.replace("Dwarven ", "")
+        }.joinToString(" • ")
+
+        graphics.text(font, trimToWidth(namesLine, w - 18), x + 9, y + 44, 0xFFE2ECFF.toInt(), false)
+        graphics.text(font, trimToWidth("Blazing $blazingCount/4 • Recomb $recombCount/4", w - 18), x + 9, y + 57, 0xFFFFCA66.toInt(), false)
+
+        if (hovered && visBot > visTop) {
+            val lines = mutableListOf<Component>(
+                Component.literal("Mining Equipment ($count/4)").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD),
+            )
+            for ((slotKey, _) in slots) {
+                val p = eq[slotKey]
+                if (p != null) {
+                    val rec = if (p.recombobulated) " • Recomb" else ""
+                    lines += Component.literal(" • ${p.displayName}$rec").withStyle(ChatFormatting.GRAY)
+                } else {
+                    lines += Component.literal(" • $slotKey: Not scanned").withStyle(ChatFormatting.DARK_GRAY)
+                }
+            }
+            pendingTooltip = lines
+        }
+    }
+
+    private fun drawMiningCardFrame(
+        graphics: GuiGraphicsExtractor,
+        x: Int,
+        y: Int,
+        w: Int,
+        h: Int,
+        accentColor: Int,
+        hovered: Boolean,
+    ) {
+        val isModern = SkydreamsConfig.data.uiStyle == UiStyle.MODERN
+        val bg = if (hovered) 0x99192234.toInt() else 0x77121826
+        val border = if (hovered) accentColor else argb(accentColor and 0xFFFFFF, 0.42)
+        if (isModern) {
+            fillRounded(graphics, x, y, w, h, 3, bg)
+            outlineRounded(graphics, x, y, w, h, 3, border)
+        } else {
+            graphics.fill(x, y, x + w, y + h, if (hovered) 0xFF1B2334.toInt() else 0xFF141925.toInt())
+            graphics.outline(x, y, w, h, border)
+        }
+    }
+
+    private fun renderMiningHelper(
+        graphics: GuiGraphicsExtractor,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
+        val isModern = SkydreamsConfig.data.uiStyle == UiStyle.MODERN
+        val profile = MiningProfile.data
+        val allEvaluated = MiningHelperCatalog.evaluateAll(profile)
+
+        fun poolFor(st: MiningStage): List<EvaluatedMiningStep> =
+            if (st == MiningStage.ALL) allEvaluated else allEvaluated.filter { it.step.stage == st }
+
+        // ─── Row 1: "Mining Helper" + Inline Stage Tabs + "Hide Done" toggle ───
+        graphics.text(font, "Mining Helper", left, top + 1, MiningSection.HELPER.accentColor, true)
+        var sx = left + font.width("Mining Helper") + 7
+        for (st in MiningStage.entries) {
+            val pool = poolFor(st)
+            val doneCnt = pool.count { it.done }
+            val lbl = "${st.shortLabel} ($doneCnt/${pool.size})"
+            sx = drawFilterPill(
+                graphics = graphics,
+                x = sx,
+                y = top - 2,
+                selected = miningStageFilter == st,
+                borderColor = 0xFF4CE8D0.toInt(),
+                segments = listOf(lbl to if (miningStageFilter == st) 0xFFFFFFFF.toInt() else 0xFFB0BDD4.toInt()),
+                mouseX = mouseX,
+                mouseY = mouseY,
+            ) {
+                miningStageFilter = st
+                miningCatFilter = null
+                resetScroll()
+            } + 3
+        }
+
+        val hideLabel = if (miningHideDone) "Hide Done: ON" else "Hide Done: OFF"
+        val hideW = font.width(hideLabel) + 10
+        val hideX = right - hideW
+        if (hideX >= sx) {
+            drawFilterPill(
+                graphics = graphics,
+                x = hideX,
+                y = top - 2,
+                selected = miningHideDone,
+                borderColor = 0xFF55FF7F.toInt(),
+                segments = listOf(hideLabel to if (miningHideDone) 0xFF8CFFA8.toInt() else 0xFFC5D0E6.toInt()),
+                mouseX = mouseX,
+                mouseY = mouseY,
+            ) {
+                miningHideDone = !miningHideDone
+                resetScroll()
+            }
+        }
+
+        // ─── Hero Stage Progress Banner + "➜ Next Up" ──────────────────────────
+        val stagePool = poolFor(miningStageFilter)
+        val stageDone = stagePool.count { it.done }
+        val stageTotal = stagePool.size.coerceAtLeast(1)
+        val stageRatio = stageDone.toDouble() / stageTotal.toDouble()
+        val nextUp = stagePool.firstOrNull { !it.done }
+
+        val heroY = top + 17
+        val heroH = 40
+        val heroW = right - left
+        if (isModern) {
+            fillRounded(graphics, left, heroY, heroW, heroH, 3, 0xB8101624.toInt())
+            outlineGradientRounded(graphics, left, heroY, heroW, heroH, 3, 0x4CE8D0, 0x9B6BFF, 0xCC)
+        } else {
+            graphics.fill(left, heroY, right, heroY + heroH, 0xFF141925.toInt())
+            graphics.outline(left, heroY, heroW, heroH, 0xFF39506E.toInt())
+        }
+
+        val pctStr = String.format(Locale.US, "%.1f%%", stageRatio * 100.0)
+        val countStr = "$stageDone / $stageTotal  ($pctStr)"
+        val countW = font.width(countStr)
+        val titleStr = "${miningStageFilter.title}  "
+        graphics.text(font, titleStr, left + 9, heroY + 5, 0xFFFFFFFF.toInt(), true)
+        val subX = left + 9 + font.width(titleStr)
+        val subMaxW = (right - countW - 14 - subX).coerceAtLeast(0)
+        if (subMaxW > 40) {
+            graphics.text(font, trimToWidth("(${miningStageFilter.subtitle})", subMaxW), subX, heroY + 5, 0xFF8C96AA.toInt(), false)
+        }
+        graphics.text(font, countStr, right - countW - 9, heroY + 5, 0xFF55F5DC.toInt(), true)
+
+        drawSleekProgressBar(graphics, left + 9, heroY + 17, heroW - 18, 5, stageRatio)
+
+        val nextText = if (nextUp != null) {
+            "➜ Next Up (#${nextUp.step.id}): ${nextUp.step.title}"
+        } else {
+            "✓ Stage 100% Complete! GG!"
+        }
+        val nextColor = if (nextUp != null) 0xFFFFD866.toInt() else 0xFF55FF7F.toInt()
+        graphics.text(font, trimToWidth(nextText, heroW - 18), left + 9, heroY + 26, nextColor, false)
+
+        // ─── Category Filter Chips (only categories present in current stage) ──
+        val catY = heroY + heroH + 5
+        val presentCats = stagePool.map { it.step.category }.distinct()
+        var cx = left
+        cx = drawCompactChip(graphics, cx, catY, "All", miningCatFilter == null, 0xFF5CE1FF.toInt(), mouseX, mouseY) {
+            miningCatFilter = null
+            resetScroll()
+        } + 3
+        for (cat in presentCats) {
+            val chipW = font.width(cat.label) + 8
+            if (cx + chipW > right) break
+            cx = drawCompactChip(graphics, cx, catY, cat.label, miningCatFilter == cat, cat.color, mouseX, mouseY) {
+                miningCatFilter = if (miningCatFilter == cat) null else cat
+                resetScroll()
+            } + 3
+        }
+
+        // ─── Filtered Scrollable Checklist Rows ────────────────────────────────
+        val query = searchQuery.trim()
+        val visibleSteps = stagePool.filter { ev ->
+            if (miningHideDone && ev.done) return@filter false
+            if (miningCatFilter != null && ev.step.category != miningCatFilter) return@filter false
+            if (query.isNotEmpty() &&
+                !ev.step.title.contains(query, true) &&
+                !ev.step.detail.contains(query, true) &&
+                !ev.step.category.label.contains(query, true)
+            ) return@filter false
+            true
+        }
+
+        val listTop = catY + 17
+        val listBottom = bottom
+        val listHeight = (listBottom - listTop).coerceAtLeast(30)
+        val scrollbarReserve = 9
+        val areaRight = right - scrollbarReserve
+        val areaW = (areaRight - left).coerceAtLeast(140)
+
+        if (visibleSteps.isEmpty()) {
+            maxScroll = 0
+            targetScroll = 0.0
+            visualScroll = 0.0
+            graphics.text(font, "No matching Mining Helper steps.", left, listTop + 8, 0xFF8C96AA.toInt(), false)
+            return
+        }
+
+        val rowH = 30
+        val rowGap = 4
+        val totalHeight = visibleSteps.size * (rowH + rowGap)
+        maxScroll = (totalHeight - listHeight).coerceAtLeast(0)
+        targetScroll = targetScroll.coerceIn(0.0, maxScroll.toDouble())
+        visualScroll = visualScroll.coerceIn(0.0, maxScroll.toDouble())
+        val scrollPx = visualScroll.roundToInt()
+
+        graphics.enableScissor(left, listTop, areaRight + 1, listBottom)
+        var cursorY = listTop - scrollPx
+        for (ev in visibleSteps) {
+            val step = ev.step
+            if (cursorY + rowH >= listTop && cursorY <= listBottom) {
+                val isNext = nextUp != null && nextUp.step.id == step.id
+                val visTop = max(cursorY, listTop)
+                val visBot = minOf(cursorY + rowH, listBottom)
+                val hovered = mouseX in left until areaRight && mouseY in visTop until visBot
+
+                val bg = when {
+                    ev.done && hovered -> 0x99163223.toInt()
+                    ev.done -> 0x7710241A
+                    isNext && hovered -> 0xAA173644.toInt()
+                    isNext -> 0x88122A36.toInt()
+                    hovered -> 0x991B2436.toInt()
+                    else -> 0x66121724
+                }
+                val border = when {
+                    ev.done -> 0xAA3CC96E.toInt()
+                    isNext -> 0xDD4CE8D0.toInt()
+                    hovered -> 0xAA5CE1FF.toInt()
+                    else -> 0x553A4864
+                }
+                if (isModern) {
+                    fillRounded(graphics, left, cursorY, areaW, rowH, 2, bg)
+                    outlineRounded(graphics, left, cursorY, areaW, rowH, 2, border)
+                } else {
+                    graphics.fill(left, cursorY, left + areaW, cursorY + rowH, bg)
+                    graphics.outline(left, cursorY, areaW, rowH, border)
+                }
+
+                // Checkbox box on the left
+                val boxX = left + 7
+                val boxY = cursorY + 8
+                val boxSize = 13
+                fillRounded(graphics, boxX, boxY, boxSize, boxSize, 2, if (ev.done) 0xFF1D6B3C.toInt() else 0xFF0E131E.toInt())
+                outlineRounded(graphics, boxX, boxY, boxSize, boxSize, 2, if (ev.done) 0xFF55FF7F.toInt() else 0xFF4B5D82.toInt())
+                if (ev.done) {
+                    graphics.text(font, "✓", boxX + 3, boxY + 2, 0xFFFFFFFF.toInt(), true)
+                }
+
+                // Right-side tags: Category pill + optional /bz or /ahs pill + AUTO badge
+                var rightEdge = left + areaW - 6
+                val catLabel = step.category.label
+                val catW = font.width(catLabel) + 8
+                val catX = rightEdge - catW
+                val catPillY = cursorY + 4
+                fillRounded(graphics, catX, catPillY, catW, 12, 2, argb(step.category.color and 0xFFFFFF, 0.16))
+                outlineRounded(graphics, catX, catPillY, catW, 12, 2, argb(step.category.color and 0xFFFFFF, 0.55))
+                graphics.text(font, catLabel, catX + 4, catPillY + 2, step.category.color, false)
+                rightEdge = catX - 4
+
+                var cmdHovered = false
+                if (!step.searchCommand.isNullOrBlank() && !ev.done) {
+                    val cmdTag = step.searchCommand.substringBefore(" ")
+                    val cmdW = font.width(cmdTag) + 8
+                    val cmdX = rightEdge - cmdW
+                    cmdHovered = mouseX in cmdX until (cmdX + cmdW) && mouseY in max(catPillY, listTop) until minOf(catPillY + 12, listBottom)
+                    fillRounded(graphics, cmdX, catPillY, cmdW, 12, 2, if (cmdHovered) 0xCC4A3914.toInt() else 0x992A2210.toInt())
+                    outlineRounded(graphics, cmdX, catPillY, cmdW, 12, 2, 0xCCFFD155.toInt())
+                    graphics.text(font, cmdTag, cmdX + 4, catPillY + 2, 0xFFFFD866.toInt(), false)
+                    if (visBot > visTop) {
+                        clickRegions += ClickRegion(cmdX, max(catPillY, listTop), cmdW, (minOf(catPillY + 12, listBottom) - max(catPillY, listTop)).coerceAtLeast(1)) {
+                            MiningHelperCatalog.runSafeSearchCommand(step.searchCommand)
+                        }
+                    }
+                    rightEdge = cmdX - 4
+                }
+
+                if (ev.autoDetected) {
+                    val autoLbl = "AUTO"
+                    val autoW = font.width(autoLbl) + 6
+                    val autoX = rightEdge - autoW
+                    fillRounded(graphics, autoX, catPillY, autoW, 12, 2, 0x99163A26.toInt())
+                    outlineRounded(graphics, autoX, catPillY, autoW, 12, 2, 0xAA55FF7F.toInt())
+                    graphics.text(font, autoLbl, autoX + 3, catPillY + 2, 0xFF7BFFAA.toInt(), false)
+                    rightEdge = autoX - 4
+                } else if (isNext) {
+                    val nextLbl = "NEXT"
+                    val nextW = font.width(nextLbl) + 6
+                    val nextX = rightEdge - nextW
+                    fillRounded(graphics, nextX, catPillY, nextW, 12, 2, 0x99143742.toInt())
+                    outlineRounded(graphics, nextX, catPillY, nextW, 12, 2, 0xCC5CE1FF.toInt())
+                    graphics.text(font, nextLbl, nextX + 3, catPillY + 2, 0xFF5CE1FF.toInt(), false)
+                    rightEdge = nextX - 4
+                }
+
+                // Title line: #id + step title
+                val textX = boxX + boxSize + 7
+                val titleMaxW = (rightEdge - textX - 4).coerceAtLeast(40)
+                val numStr = "#${step.id} "
+                val numCol = if (ev.done) 0xFF55FF7F.toInt() else 0xFF7B8CA8.toInt()
+                graphics.text(font, numStr, textX, cursorY + 5, numCol, false)
+                val titleCol = if (ev.done) 0xFF9BE8B4.toInt() else 0xFFEEF4FF.toInt()
+                graphics.text(font, trimToWidth(step.title, (titleMaxW - font.width(numStr)).coerceAtLeast(24)), textX + font.width(numStr), cursorY + 5, titleCol, !ev.done)
+
+                // Detail / live auto-progress line
+                val subLine = if (ev.autoNote.isNotBlank() && !ev.done) {
+                    "${ev.autoNote} • ${step.detail}"
+                } else {
+                    step.detail
+                }
+                val subCol = if (ev.done) 0xFF729680.toInt() else 0xFF98A6BE.toInt()
+                graphics.text(font, trimToWidth(subLine, (left + areaW - textX - 8).coerceAtLeast(40)), textX, cursorY + 17, subCol, false)
+
+                if (hovered && visBot > visTop) {
+                    val tip = mutableListOf<Component>(
+                        Component.literal("#${step.id} ${step.title}").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                        Component.literal(step.detail).withStyle(ChatFormatting.GRAY),
+                    )
+                    if (ev.autoNote.isNotBlank()) {
+                        tip += Component.literal("In-game scan: ${ev.autoNote}")
+                            .withStyle(if (ev.autoDetected) ChatFormatting.GREEN else ChatFormatting.YELLOW)
+                    }
+                    tip += Component.literal(
+                        if (!step.searchCommand.isNullOrBlank()) {
+                            "Left-click: toggle checkmark  |  Right-click: ${step.searchCommand}"
+                        } else {
+                            "Left-click: toggle checkmark"
+                        },
+                    ).withStyle(ChatFormatting.YELLOW)
+                    pendingTooltip = tip
+                }
+
+                if (!cmdHovered && visBot > visTop) {
+                    clickRegions += ClickRegion(
+                        x = left,
+                        y = visTop,
+                        w = areaW,
+                        h = visBot - visTop,
+                        onRightClick = step.searchCommand?.let { cmd -> { MiningHelperCatalog.runSafeSearchCommand(cmd) } },
+                        onClick = { MiningHelperCatalog.toggleManual(step.id, ev.done) },
+                    )
+                }
+            }
+            cursorY += rowH + rowGap
+        }
+        graphics.disableScissor()
+
+        // Draggable scrollbar
+        if (maxScroll > 0) {
+            scrollTrackX = right - 5
+            scrollTrackTop = listTop
+            scrollTrackHeight = listHeight
+            scrollThumbHeight = max(20, (listHeight.toDouble() * listHeight / totalHeight).toInt()).coerceAtMost(listHeight)
+            val thumbY = listTop + ((listHeight - scrollThumbHeight) * (visualScroll / maxScroll)).roundToInt()
+            val trackHover = isInside(mouseX, mouseY, scrollTrackX - 2, listTop, 8, listHeight)
+            graphics.fill(scrollTrackX, listTop, scrollTrackX + 4, listBottom, 0x44000000)
+            val thumbColor = when {
+                draggingScrollbar -> MiningSection.OVERVIEW.accentColor
+                trackHover -> 0xCC7B92BA.toInt()
+                else -> 0x885C6E90.toInt()
+            }
+            graphics.fill(scrollTrackX, thumbY, scrollTrackX + 4, thumbY + scrollThumbHeight, thumbColor)
+        } else {
+            scrollTrackHeight = 0
+        }
+    }
+
+    private fun drawCompactChip(
+        graphics: GuiGraphicsExtractor,
+        x: Int,
+        y: Int,
+        label: String,
+        selected: Boolean,
+        color: Int,
+        mouseX: Int,
+        mouseY: Int,
+        onClick: () -> Unit,
+    ): Int {
+        val w = font.width(label) + 8
+        val h = 13
+        val hovered = isInside(mouseX, mouseY, x, y, w, h)
+        val bg = when {
+            selected -> argb(color and 0xFFFFFF, 0.28)
+            hovered -> argb(color and 0xFFFFFF, 0.16)
+            else -> 0x66121826
+        }
+        val border = if (selected || hovered) color else 0x553A4864
+        fillRounded(graphics, x, y, w, h, 2, bg)
+        outlineRounded(graphics, x, y, w, h, 2, border)
+        graphics.text(font, label, x + 4, y + 2, if (selected) 0xFFFFFFFF.toInt() else color, false)
+        clickRegions += ClickRegion(x, y, w, h, onClick = onClick)
+        return x + w
+    }
+
+    private fun formatMiningNum(value: Double): String {
+        val rounded = (value * 100.0).roundToInt() / 100.0
+        return if (abs(rounded - rounded.toLong().toDouble()) < 0.005) {
+            String.format(Locale.US, "%,d", rounded.toLong())
+        } else {
+            String.format(Locale.US, "%,.1f", rounded)
+        }
+    }
+
+    private fun rarityColor(rarity: String): Int = when (rarity.uppercase()) {
+        "DIVINE" -> 0xFF55FFFF.toInt()
+        "MYTHIC" -> 0xFFFF55FF.toInt()
+        "LEGENDARY" -> 0xFFFFAA00.toInt()
+        "EPIC" -> 0xFFAA55FF.toInt()
+        "RARE" -> 0xFF5555FF.toInt()
+        "UNCOMMON" -> 0xFF55FF55.toInt()
+        else -> 0xFFE6EEF8.toInt()
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // SLAYERS TAB — VOIDGLOOM SERAPH (ENDERMAN SLAYER HUD & CALCULATOR)
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    private fun renderSlayersTab(
+        graphics: GuiGraphicsExtractor,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
+        val cfg = SkydreamsConfig.data
+        val isModern = cfg.uiStyle == UiStyle.MODERN
+        val profile = SlayerProfile.data
+        val w = right - left
+
+        // Row 1: Title + "Test Glyph" + "Move & Resize HUDs"
+        graphics.text(font, "⚔ Slayers  •  Voidgloom Seraph", left, top + 1, 0xFFD49BFF.toInt(), true)
+
+        val moveLabel = "Move & Resize HUDs"
+        val moveW = font.width(moveLabel) + 12
+        val moveX = right - moveW
+        val moveHover = isInside(mouseX, mouseY, moveX, top - 2, moveW, 15)
+        fillRounded(graphics, moveX, top - 2, moveW, 15, 2, if (moveHover) 0xCC3C245C.toInt() else 0x9926183D.toInt())
+        outlineRounded(graphics, moveX, top - 2, moveW, 15, 2, if (moveHover) 0xFFE5B0FF.toInt() else 0xCC9A6CE0.toInt())
+        graphics.text(font, moveLabel, moveX + 6, top + 1, 0xFFFFFFFF.toInt(), false)
+        clickRegions += ClickRegion(moveX, top - 2, moveW, 15) {
+            minecraft.gui.setScreen(OverlayPositionScreen(this, OverlayPositionScreen.Target.SLAYER_BOSS))
+        }
+
+        val testLabel = "Test Glyph"
+        val testW = font.width(testLabel) + 10
+        val testX = moveX - testW - 5
+        if (testX > left + font.width("⚔ Slayers  •  Voidgloom Seraph") + 6) {
+            val testHover = isInside(mouseX, mouseY, testX, top - 2, testW, 15)
+            fillRounded(graphics, testX, top - 2, testW, 15, 2, if (testHover) 0xBB4A2226.toInt() else 0x882E161A.toInt())
+            outlineRounded(graphics, testX, top - 2, testW, 15, 2, if (testHover) 0xFFFF8585.toInt() else 0xBBCC5555.toInt())
+            graphics.text(font, testLabel, testX + 5, top + 1, 0xFFFFB8B8.toInt(), false)
+            clickRegions += ClickRegion(testX, top - 2, testW, 15) {
+                VoidgloomTracker.triggerTestGlyphAlert()
+            }
+        }
+
+        // Scrollable body
+        val listTop = top + 18
+        val listBottom = bottom
+        val listHeight = (listBottom - listTop).coerceAtLeast(40)
+        val totalContentH = 278
+        maxScroll = (totalContentH - listHeight).coerceAtLeast(0)
+        targetScroll = targetScroll.coerceIn(0.0, maxScroll.toDouble())
+        visualScroll = visualScroll.coerceIn(0.0, maxScroll.toDouble())
+        val scrollPx = visualScroll.roundToInt()
+
+        val areaRight = if (maxScroll > 0) right - 9 else right
+        val areaW = (areaRight - left).coerceAtLeast(180)
+
+        graphics.enableScissor(left, listTop, areaRight + 1, listBottom)
+        var y = listTop - scrollPx
+
+        // ─── 1. HERO ENDERMAN SLAYER PROGRESS & KILLS CALCULATOR CARD ──────────
+        val heroH = 82
+        if (isModern) {
+            fillRounded(graphics, left, y, areaW, heroH, 3, 0xB8101624.toInt())
+            outlineGradientRounded(graphics, left, y, areaW, heroH, 3, 0xC57BFF, 0x4CE8D0, 0xCC)
+        } else {
+            graphics.fill(left, y, left + areaW, y + heroH, 0xFF141925.toInt())
+            graphics.outline(left, y, areaW, heroH, 0xFF6B4C9A.toInt())
+        }
+
+        val lvl = profile.endermanLevel.coerceIn(0, 9)
+        val tier = profile.selectedTier.coerceIn(1, 4)
+        val xpLeft = SlayerProfile.remainingXpToNextLevel()
+        val xpRatio = SlayerProfile.levelProgressRatio()
+        val killsNeeded = SlayerProfile.killsNeededForNextLevel(tier, cfg.slayerAatroxBonus)
+        val avgSec = SlayerProfile.averageKillTimeSec()
+
+        // Hero Row 1: Enderman Slayer LVL badge + Tier selector (T1..T4) + Aatrox +25%
+        val lvlTitle = if (lvl >= 9) "Enderman Slayer  LVL 9 (MAX!)" else "Enderman Slayer  LVL $lvl → ${lvl + 1}"
+        graphics.text(font, lvlTitle, left + 10, y + 7, 0xFF7BFFEA.toInt(), true)
+
+        // Right-aligned Aatrox +25% pill + T1/T2/T3/T4 selector
+        val aatroxLabel = if (cfg.slayerAatroxBonus) "Aatrox +25%: ON" else "Aatrox +25%"
+        val aatroxW = font.width(aatroxLabel) + 8
+        var rx = left + areaW - 9 - aatroxW
+        val aatroxHover = isInside(mouseX, mouseY, rx, y + 4, aatroxW, 13)
+        fillRounded(graphics, rx, y + 4, aatroxW, 13, 2, if (cfg.slayerAatroxBonus) 0xBB3A2E14.toInt() else if (aatroxHover) 0x88242C3D.toInt() else 0x66131824)
+        outlineRounded(graphics, rx, y + 4, aatroxW, 13, 2, if (cfg.slayerAatroxBonus) 0xFFFFD155.toInt() else 0x66405070)
+        graphics.text(font, aatroxLabel, rx + 4, y + 6, if (cfg.slayerAatroxBonus) 0xFFFFE082.toInt() else 0xFF98A6BE.toInt(), false)
+        if (y + 17 >= listTop && y + 4 <= listBottom) {
+            clickRegions += ClickRegion(rx, max(y + 4, listTop), aatroxW, (minOf(y + 17, listBottom) - max(y + 4, listTop)).coerceAtLeast(1)) {
+                cfg.slayerAatroxBonus = !cfg.slayerAatroxBonus
+                SkydreamsConfig.save()
+            }
+        }
+
+        for (t in 4 downTo 1) {
+            val tl = "T$t"
+            val tw = font.width(tl) + 8
+            rx -= tw + 3
+            val sel = tier == t
+            val thov = isInside(mouseX, mouseY, rx, y + 4, tw, 13)
+            fillRounded(graphics, rx, y + 4, tw, 13, 2, if (sel) 0xCC3B245C.toInt() else if (thov) 0x88242C3D.toInt() else 0x66131824)
+            outlineRounded(graphics, rx, y + 4, tw, 13, 2, if (sel) 0xFFD49BFF.toInt() else 0x553A4864)
+            graphics.text(font, tl, rx + 4, y + 6, if (sel) 0xFFFFFFFF.toInt() else 0xFF98A6BE.toInt(), false)
+            if (y + 17 >= listTop && y + 4 <= listBottom) {
+                clickRegions += ClickRegion(rx, max(y + 4, listTop), tw, (minOf(y + 17, listBottom) - max(y + 4, listTop)).coerceAtLeast(1)) {
+                    profile.selectedTier = t
+                    SlayerProfile.save()
+                }
+            }
+        }
+
+        // Hero Row 2: XP Left + Kills Needed headline
+        val xpLine = when {
+            lvl >= 9 -> "Enderman Slayer MAXED!"
+            xpLeft >= 0L -> String.format(Locale.US, "XP Left: %,d XP   •   Kills Needed: %,d× T%d (%d XP/kill)", xpLeft, killsNeeded, tier, SlayerProfile.xpPerKill(tier, cfg.slayerAatroxBonus))
+            else -> "Kill 1 Voidgloom boss or open /slayer to auto-sync exact XP & kills left!"
+        }
+        graphics.text(font, trimToWidth(xpLine, areaW - 20), left + 10, y + 22, if (xpLeft >= 0L) 0xFFFFD866.toInt() else 0xFFAAB4C8.toInt(), false)
+
+        // Hero Row 3: Rounded XP Progress Bar
+        drawSleekProgressBar(graphics, left + 10, y + 35, areaW - 20, 6, xpRatio)
+
+        // Hero Row 4: 4 Session Stat Pills
+        val statY = y + 46
+        val statGap = 5
+        val statW = (areaW - 20 - statGap * 3) / 4
+        val statH = 28
+        val etaStr = if (lvl >= 9) "MAX!" else if (avgSec != null && killsNeeded > 0) SlayerHudRenderer.formatEta((killsNeeded * avgSec).toLong()) else "—"
+        val avgStr = if (avgSec != null) String.format(Locale.US, "%.1fs", avgSec) else "—"
+        val bestStr = if (profile.bestKillTimeMs > 0L) String.format(Locale.US, "%.1fs", profile.bestKillTimeMs / 1000.0) else "—"
+        val statsCards = listOf(
+            Triple("Session Kills", "${SlayerProfile.sessionKills}", 0xFF5CE1FF.toInt()),
+            Triple("Avg Boss Time", avgStr, 0xFF8CFFA8.toInt()),
+            Triple("Fastest Kill", bestStr, 0xFFFFD866.toInt()),
+            Triple("ETA Next LVL", etaStr, 0xFFD49BFF.toInt()),
+        )
+        var sx = left + 10
+        for ((lbl, valStr, col) in statsCards) {
+            fillRounded(graphics, sx, statY, statW, statH, 2, 0x77141C2B)
+            outlineRounded(graphics, sx, statY, statW, statH, 2, argb(col and 0xFFFFFF, 0.42))
+            graphics.text(font, trimToWidth(lbl, statW - 6), sx + 5, statY + 4, 0xFF8C96AA.toInt(), false)
+            graphics.text(font, trimToWidth(valStr, statW - 6), sx + 5, statY + 15, col, true)
+            sx += statW + statGap
+        }
+
+        y += heroH + 8
+
+        // ─── 2. VOIDGLOOM HUD & ALERT TOGGLES (2-column grid) ──────────────────
+        graphics.text(font, "VOIDGLOOM HUD & ALERTS", left, y, 0xFFC57BFF.toInt(), true)
+        y += 12
+
+        val toggles = listOf(
+            Triple(
+                "Boss HP & Phase HUD",
+                "Live Hits/HP bar, 66%/33% ticks & Lasers",
+                Pair(cfg.slayerBossHudEnabled) {
+                    cfg.slayerBossHudEnabled = !cfg.slayerBossHudEnabled
+                    SkydreamsConfig.save()
+                },
+            ),
+            Triple(
+                "Kills-to-Level Tracker",
+                "XP left, kills needed, Avg & ETA HUD",
+                Pair(cfg.slayerProgressHudEnabled) {
+                    cfg.slayerProgressHudEnabled = !cfg.slayerProgressHudEnabled
+                    SkydreamsConfig.save()
+                },
+            ),
+            Triple(
+                "Only on Eman Quest",
+                if (cfg.slayerProgressOnlyWhenActiveQuest) "Hides tracker when not doing Eman" else "Always shows Progress Tracker on HUD",
+                Pair(cfg.slayerProgressOnlyWhenActiveQuest) {
+                    cfg.slayerProgressOnlyWhenActiveQuest = !cfg.slayerProgressOnlyWhenActiveQuest
+                    SkydreamsConfig.save()
+                },
+            ),
+            Triple(
+                "Yang Glyph Banner",
+                "Pulsing beacon warning + countdown",
+                Pair(cfg.slayerYangGlyphAlertEnabled) {
+                    cfg.slayerYangGlyphAlertEnabled = !cfg.slayerYangGlyphAlertEnabled
+                    SkydreamsConfig.save()
+                },
+            ),
+            Triple(
+                "Yang Glyph Sound",
+                "Plays alert chime when beacon lands",
+                Pair(cfg.slayerYangGlyphSoundEnabled) {
+                    cfg.slayerYangGlyphSoundEnabled = !cfg.slayerYangGlyphSoundEnabled
+                    SkydreamsConfig.save()
+                },
+            ),
+            Triple(
+                "Kill Time in Chat",
+                "Prints boss time & kills left after slay",
+                Pair(cfg.slayerKillTimeChatEnabled) {
+                    cfg.slayerKillTimeChatEnabled = !cfg.slayerKillTimeChatEnabled
+                    SkydreamsConfig.save()
+                },
+            ),
+        )
+
+        val tGap = 6
+        val tColW = (areaW - tGap) / 2
+        val tRowH = 30
+        for (i in toggles.indices) {
+            val col = i % 2
+            val row = i / 2
+            val tx = left + col * (tColW + tGap)
+            val ty = y + row * (tRowH + 5)
+            val (tTitle, tDesc, stateAndAction) = toggles[i]
+            val enabled = stateAndAction.first
+            val visTop = max(ty, listTop)
+            val visBot = minOf(ty + tRowH, listBottom)
+            val hovered = mouseX in tx until (tx + tColW) && mouseY in visTop until visBot
+
+            fillRounded(graphics, tx, ty, tColW, tRowH, 2, if (hovered) 0x991C2436.toInt() else 0x66121826)
+            outlineRounded(graphics, tx, ty, tColW, tRowH, 2, if (enabled) 0x994CE8D0.toInt() else 0x553A4864)
+
+            val badge = if (enabled) "ON" else "OFF"
+            val badgeW = font.width(badge) + 8
+            val bx = tx + tColW - badgeW - 6
+            fillRounded(graphics, bx, ty + 5, badgeW, 12, 2, if (enabled) 0xAA1A4D30.toInt() else 0x883A1E24.toInt())
+            outlineRounded(graphics, bx, ty + 5, badgeW, 12, 2, if (enabled) 0xFF55FF7F.toInt() else 0xFFFF5F5F.toInt())
+            graphics.text(font, badge, bx + 4, ty + 7, if (enabled) 0xFF8CFFA8.toInt() else 0xFFFF9A9A.toInt(), false)
+
+            graphics.text(font, trimToWidth(tTitle, tColW - badgeW - 18), tx + 7, ty + 5, 0xFFEEF4FF.toInt(), true)
+            graphics.text(font, trimToWidth(tDesc, tColW - 14), tx + 7, ty + 17, 0xFF98A6BE.toInt(), false)
+
+            if (visBot > visTop) {
+                clickRegions += ClickRegion(tx, visTop, tColW, visBot - visTop, onClick = stateAndAction.second)
+            }
+        }
+
+        y += 3 * (tRowH + 5) + 6
+
+        // ─── 3. FOOTER ACTIONS: Open /slayer • Reset HUD Positions • Reset Session ───
+        val btnH = 19
+        var ax = left
+        val footerBtns: List<Triple<String, Int, () -> Unit>> = listOf(
+            Triple("Open /slayer", 0xFF5CE1FF.toInt()) {
+                minecraft.gui.setScreen(null)
+                minecraft.connection?.sendCommand("slayer")
+            },
+            Triple("Reset HUD Positions", 0xFFFFD155.toInt()) {
+                cfg.slayerBossHudX = -1
+                cfg.slayerBossHudY = -1
+                cfg.slayerBossHudScale = 1.0f
+                cfg.slayerProgressHudX = -1
+                cfg.slayerProgressHudY = -1
+                cfg.slayerProgressHudScale = 1.0f
+                SkydreamsConfig.save()
+                settingsFeedback = "✓ Slayer HUD positions reset!"
+                settingsFeedbackUntilMs = System.currentTimeMillis() + 3_000L
+            },
+            Triple("Reset Session", 0xFFFF6B6B.toInt()) {
+                SlayerProfile.resetSession()
+                settingsFeedback = "✓ Slayer session stats cleared!"
+                settingsFeedbackUntilMs = System.currentTimeMillis() + 3_000L
+            },
+        )
+        for ((lbl, col, action) in footerBtns) {
+            val bw = font.width(lbl) + 12
+            if (ax + bw > left + areaW + 2) break
+            val visTop = max(y, listTop)
+            val visBot = minOf(y + btnH, listBottom)
+            val hov = mouseX in ax until (ax + bw) && mouseY in visTop until visBot
+            fillRounded(graphics, ax, y, bw, btnH, 2, if (hov) 0x9925344D.toInt() else 0x77141C2B)
+            outlineRounded(graphics, ax, y, bw, btnH, 2, col)
+            graphics.text(font, lbl, ax + 6, y + 5, col, false)
+            if (visBot > visTop) {
+                clickRegions += ClickRegion(ax, visTop, bw, visBot - visTop, onClick = action)
+            }
+            ax += bw + 6
+        }
+
+        if (settingsFeedback.isNotEmpty() && System.currentTimeMillis() < settingsFeedbackUntilMs) {
+            graphics.text(font, settingsFeedback, left, y + btnH + 5, 0xFF55FF7F.toInt(), false)
+        }
+
+        graphics.disableScissor()
+
+        if (maxScroll > 0) {
+            scrollTrackX = right - 5
+            scrollTrackTop = listTop
+            scrollTrackHeight = listHeight
+            scrollThumbHeight = max(20, (listHeight.toDouble() * listHeight / totalContentH).toInt()).coerceAtMost(listHeight)
+            val thumbY = listTop + ((listHeight - scrollThumbHeight) * (visualScroll / maxScroll)).roundToInt()
+            graphics.fill(scrollTrackX, listTop, scrollTrackX + 4, listBottom, 0x44000000)
+            graphics.fill(scrollTrackX, thumbY, scrollTrackX + 4, thumbY + scrollThumbHeight, 0x99C57BFF.toInt())
+        } else {
+            scrollTrackHeight = 0
+        }
     }
 
     private fun renderUpgradesTab(
@@ -3827,16 +5573,21 @@ class SkydreamsScreen(
         } else {
             if (hovered) 0xFF4A5C80.toInt() else 0xFF242E42.toInt()
         }
-        graphics.fill(x, y, x + w, y + h, bg)
-        graphics.outline(x, y, w, h, border)
-
         val stripeColor = when {
             ironman -> 0xFF55FF7F.toInt()
             upgrade.priceSource == "Bazaar" -> 0xFFFFD155.toInt()
             upgrade.priceSource == "Auction" -> 0xFF5CE1FF.toInt()
             else -> 0xFF8C96AA.toInt()
         }
-        graphics.fill(x, y, x + 2, y + h, stripeColor)
+        if (isModern) {
+            fillRounded(graphics, x, y, w, h, 3, bg)
+            outlineRounded(graphics, x, y, w, h, 3, border)
+            graphics.fill(x + 1, y + 2, x + 3, y + h - 2, stripeColor)
+        } else {
+            graphics.fill(x, y, x + w, y + h, bg)
+            graphics.outline(x, y, w, h, border)
+            graphics.fill(x, y, x + 2, y + h, stripeColor)
+        }
 
         graphics.fakeItem(entry.icon, x + 6, y + 9)
 
@@ -3991,7 +5742,7 @@ class SkydreamsScreen(
         mouseX: Int,
         mouseY: Int,
     ) {
-        // Sub-tab bar: Data & Scans | Social | GUI
+        // Sub-tab bar: Data & Scans | Social | Chat | Buff Alerts | GUI
         var tx = left
         tx = drawFilterPill(
             graphics = graphics,
@@ -4004,7 +5755,7 @@ class SkydreamsScreen(
             mouseY = mouseY,
         ) {
             settingsSubTab = SettingsSubTab.DATA_SCANS
-        } + 6
+        } + 5
 
         tx = drawFilterPill(
             graphics = graphics,
@@ -4017,7 +5768,7 @@ class SkydreamsScreen(
             mouseY = mouseY,
         ) {
             settingsSubTab = SettingsSubTab.SOCIAL
-        } + 6
+        } + 5
 
         tx = drawFilterPill(
             graphics = graphics,
@@ -4025,12 +5776,25 @@ class SkydreamsScreen(
             y = top - 2,
             selected = settingsSubTab == SettingsSubTab.CHAT,
             borderColor = 0xFFFFD155.toInt(),
-            segments = listOf("In-Game Chat" to 0xFFFFE79A.toInt()),
+            segments = listOf("Chat" to 0xFFFFE79A.toInt()),
             mouseX = mouseX,
             mouseY = mouseY,
         ) {
             settingsSubTab = SettingsSubTab.CHAT
-        } + 6
+        } + 5
+
+        tx = drawFilterPill(
+            graphics = graphics,
+            x = tx,
+            y = top - 2,
+            selected = settingsSubTab == SettingsSubTab.BUFFS,
+            borderColor = 0xFFFFA84D.toInt(),
+            segments = listOf("Buff Alerts" to 0xFFFFCA80.toInt()),
+            mouseX = mouseX,
+            mouseY = mouseY,
+        ) {
+            settingsSubTab = SettingsSubTab.BUFFS
+        } + 5
 
         drawFilterPill(
             graphics = graphics,
@@ -4050,7 +5814,154 @@ class SkydreamsScreen(
             SettingsSubTab.DATA_SCANS -> renderDataScansSettingsSubTab(graphics, left, bodyStartY, right, bottom, mouseX, mouseY)
             SettingsSubTab.SOCIAL -> renderSocialSettingsSubTab(graphics, left, bodyStartY, right, bottom, mouseX, mouseY)
             SettingsSubTab.CHAT -> renderChatSettingsSubTab(graphics, left, bodyStartY, right, bottom, mouseX, mouseY)
+            SettingsSubTab.BUFFS -> renderBuffAlertsSettingsSubTab(graphics, left, bodyStartY, right, bottom, mouseX, mouseY)
             SettingsSubTab.GUI -> renderGuiSettingsSubTab(graphics, left, bodyStartY, right, bottom, mouseX, mouseY)
+        }
+    }
+
+    private fun renderBuffAlertsSettingsSubTab(
+        graphics: GuiGraphicsExtractor,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+        mouseX: Int,
+        mouseY: Int,
+    ) {
+        val config = SkydreamsConfig.data
+        val isModern = config.uiStyle == UiStyle.MODERN
+        val maxW = right - left
+        val rowBg = if (isModern) 0x55141A26 else 0xFF171C28.toInt()
+        val rowBorder = if (isModern) 0x663A4864 else 0xFF242D3F.toInt()
+
+        graphics.text(
+            font,
+            trimToWidth("Expiring soon (1h, 30m, 5m, 1m) & missing buff warnings — toggle each buff below.", maxW),
+            left,
+            top,
+            0xFFA2AEC6.toInt(),
+            false,
+        )
+
+        var y = top + 14
+        val masterToggles = listOf(
+            Triple("Buff Alerts (Master Toggle)", config.buffAlertsEnabled) {
+                config.buffAlertsEnabled = !config.buffAlertsEnabled
+                SkydreamsConfig.save()
+            },
+            Triple("Top-Center HUD Warning Pill (Expiring / Missing)", config.buffAlertShowMissingHud) {
+                config.buffAlertShowMissingHud = !config.buffAlertShowMissingHud
+                SkydreamsConfig.save()
+            },
+            Triple("1h / 30m / 5m / 1m Chime & Alert Banner", config.buffAlertTitleWarnings) {
+                config.buffAlertTitleWarnings = !config.buffAlertTitleWarnings
+                SkydreamsConfig.save()
+            },
+        )
+
+        val offW = font.width("OFF") + 12
+        val onW = font.width("ON") + 12
+        val offX = right - offW - 6
+        val onX = offX - onW - 4
+        val labelMaxW = (onX - left - 12).coerceAtLeast(80)
+
+        for ((label, active, toggleAction) in masterToggles) {
+            if (isModern) {
+                fillRounded(graphics, left, y, maxW, 22, 2, rowBg)
+                outlineRounded(graphics, left, y, maxW, 22, 2, rowBorder)
+            } else {
+                graphics.fill(left, y, right, y + 22, rowBg)
+                graphics.outline(left, y, maxW, 22, rowBorder)
+            }
+            graphics.text(font, trimToWidth(label, labelMaxW), left + 8, y + 7, 0xFFFFFFFF.toInt(), isModern)
+            drawStyleToggle(graphics, onX, y + 3, onW, 16, "ON", active, mouseX, mouseY) {
+                if (!active) toggleAction()
+            }
+            drawStyleToggle(graphics, offX, y + 3, offW, 16, "OFF", !active, mouseX, mouseY) {
+                if (active) toggleAction()
+            }
+            y += 26
+        }
+
+        // Per-Buff Individual 2x2 Grid
+        y += 4
+        graphics.text(font, "Tracked Buffs (toggle individually)", left, y, 0xFFFFCA80.toInt(), isModern)
+        y += 12
+
+        val halfGap = 6
+        val halfW = (maxW - halfGap) / 2
+
+        drawTweakRow(
+            graphics, left, y, halfW, 22, rowBg, rowBorder, isModern,
+            label = "Century Cake",
+            valueLabel = if (config.buffAlertCake) "ON" else "OFF",
+            active = config.buffAlertCake,
+            mouseX = mouseX,
+            mouseY = mouseY,
+        ) {
+            config.buffAlertCake = !config.buffAlertCake
+            SkydreamsConfig.save()
+        }
+
+        drawTweakRow(
+            graphics, left + halfW + halfGap, y, halfW, 22, rowBg, rowBorder, isModern,
+            label = "Island Beacon",
+            valueLabel = if (config.buffAlertBeacon) "ON" else "OFF",
+            active = config.buffAlertBeacon,
+            mouseX = mouseX,
+            mouseY = mouseY,
+        ) {
+            config.buffAlertBeacon = !config.buffAlertBeacon
+            SkydreamsConfig.save()
+        }
+
+        y += 26
+        drawTweakRow(
+            graphics, left, y, halfW, 22, rowBg, rowBorder, isModern,
+            label = "Booster Cookie",
+            valueLabel = if (config.buffAlertCookie) "ON" else "OFF",
+            active = config.buffAlertCookie,
+            mouseX = mouseX,
+            mouseY = mouseY,
+        ) {
+            config.buffAlertCookie = !config.buffAlertCookie
+            SkydreamsConfig.save()
+        }
+
+        drawTweakRow(
+            graphics, left + halfW + halfGap, y, halfW, 22, rowBg, rowBorder, isModern,
+            label = "God Potion",
+            valueLabel = if (config.buffAlertGodPot) "ON" else "OFF",
+            active = config.buffAlertGodPot,
+            mouseX = mouseX,
+            mouseY = mouseY,
+        ) {
+            config.buffAlertGodPot = !config.buffAlertGodPot
+            SkydreamsConfig.save()
+        }
+
+        // Test Warning Button
+        y += 30
+        val testLabel = "Test Buff Warning"
+        val testW = font.width(testLabel) + 16
+        if (y + 20 <= bottom) {
+            val tHover = isInside(mouseX, mouseY, left, y, testW, 20)
+            if (isModern) {
+                fillRounded(graphics, left, y, testW, 20, 2, if (tHover) 0xFF42301A.toInt() else 0xFF2B2013.toInt())
+                outlineRounded(graphics, left, y, testW, 20, 2, 0xFFFFB84D.toInt())
+            } else {
+                graphics.fill(left, y, left + testW, y + 20, if (tHover) 0xFF42301A.toInt() else 0xFF2B2013.toInt())
+                graphics.outline(left, y, testW, 20, 0xFFFFB84D.toInt())
+            }
+            graphics.text(font, testLabel, left + 8, y + 6, 0xFFFFE29A.toInt(), true)
+            clickRegions += ClickRegion(left, y, testW, 20) {
+                BuffAlertHud.pushTestBuffWarning()
+                settingsFeedback = "✓ Buff warning preview triggered at top-center!"
+                settingsFeedbackUntilMs = System.currentTimeMillis() + 3_500L
+            }
+            if (settingsFeedback.isNotEmpty() && System.currentTimeMillis() < settingsFeedbackUntilMs) {
+                graphics.text(font, trimToWidth(settingsFeedback, maxW - testW - 10), left + testW + 8, y + 6, 0xFF55FF7F.toInt(), false)
+            }
         }
     }
 
@@ -4251,9 +6162,6 @@ class SkydreamsScreen(
                 else -> 0xFF3A465C.toInt()
             }
             graphics.outline(swX, swY, swatchSize, swatchSize, outlineColor)
-            if (selected) {
-                graphics.text(font, "✓", swX + 4, swY + 4, 0xFFFFFFFF.toInt(), true)
-            }
             if (hovered) {
                 pendingTooltip = listOf(Component.literal("Background: ${preset.name}").withStyle(ChatFormatting.AQUA))
             }
@@ -4390,15 +6298,25 @@ class SkydreamsScreen(
         onClick: () -> Unit,
     ) {
         val hovered = isInside(mouseX, mouseY, x, y, w, h)
-        graphics.fill(x, y, x + w, y + h, if (hovered) 0x77253249 else rowBg)
-        graphics.outline(x, y, w, h, if (hovered) resolveAccent(0xFF5CE1FF.toInt()) else rowBorder)
+        if (isModern) {
+            fillRounded(graphics, x, y, w, h, 2, if (hovered) 0x77253249 else rowBg)
+            outlineRounded(graphics, x, y, w, h, 2, if (hovered) resolveAccent(0xFF5CE1FF.toInt()) else rowBorder)
+        } else {
+            graphics.fill(x, y, x + w, y + h, if (hovered) 0x77253249 else rowBg)
+            graphics.outline(x, y, w, h, if (hovered) resolveAccent(0xFF5CE1FF.toInt()) else rowBorder)
+        }
         graphics.text(font, label, x + 7, y + 7, 0xFFFFFFFF.toInt(), isModern)
 
         val pillW = font.width(valueLabel) + 10
         val px = x + w - pillW - 4
         val py = y + 3
-        graphics.fill(px, py, px + pillW, py + h - 6, if (active) 0xFF204832.toInt() else 0xFF2B2228.toInt())
-        graphics.outline(px, py, pillW, h - 6, if (active) 0xFF55FF7F.toInt() else 0xFF6B4850.toInt())
+        if (isModern) {
+            fillRounded(graphics, px, py, pillW, h - 6, 2, if (active) 0xFF204832.toInt() else 0xFF2B2228.toInt())
+            outlineRounded(graphics, px, py, pillW, h - 6, 2, if (active) 0xFF55FF7F.toInt() else 0xFF6B4850.toInt())
+        } else {
+            graphics.fill(px, py, px + pillW, py + h - 6, if (active) 0xFF204832.toInt() else 0xFF2B2228.toInt())
+            graphics.outline(px, py, pillW, h - 6, if (active) 0xFF55FF7F.toInt() else 0xFF6B4850.toInt())
+        }
         graphics.text(
             font,
             valueLabel,
@@ -4479,16 +6397,18 @@ class SkydreamsScreen(
             SkydreamsConfig.save()
         }
 
-        // Row 3: Per-Channel Chat @Mention Alerts (Guild @ | Party @ | All @)
+        // Row 3: Per-Channel Chat @Mention Pings + ★ Favorite Came Online Toast
         y += 23
         graphics.fill(left, y, right, y + 20, rowBg)
         graphics.outline(left, y, maxW, 20, rowBorder)
-        graphics.text(font, "Chat @ Mention Pings", left + 7, y + 6, 0xFFFFFFFF.toInt(), isModern)
+        graphics.text(font, "Pings & Online Alerts", left + 7, y + 6, 0xFFFFFFFF.toInt(), isModern)
 
+        val favOnW = font.width("★ Fav") + 10
         val allW = font.width("All @") + 10
         val partyW = font.width("Party @") + 10
         val guildW = font.width("Guild @") + 10
-        val allX = right - allW - 5
+        val favOnX = right - favOnW - 5
+        val allX = favOnX - allW - 4
         val partyX = allX - partyW - 4
         val guildX = partyX - guildW - 4
         drawStyleToggle(graphics, guildX, y + 2, guildW, 16, "Guild @", config.mentionGuildEnabled, mouseX, mouseY) {
@@ -4502,6 +6422,16 @@ class SkydreamsScreen(
         drawStyleToggle(graphics, allX, y + 2, allW, 16, "All @", config.mentionAllChatEnabled, mouseX, mouseY) {
             config.mentionAllChatEnabled = !config.mentionAllChatEnabled
             SkydreamsConfig.save()
+        }
+        drawStyleToggle(graphics, favOnX, y + 2, favOnW, 16, "★ Fav", config.favoriteOnlineToastEnabled, mouseX, mouseY) {
+            config.favoriteOnlineToastEnabled = !config.favoriteOnlineToastEnabled
+            SkydreamsConfig.save()
+        }
+        if (isInside(mouseX, mouseY, favOnX, y + 2, favOnW, 16)) {
+            pendingTooltip = listOf(
+                Component.literal("★ Favorite Online Toast").withStyle(ChatFormatting.GOLD),
+                Component.literal("Pop up a Steam-style ONLINE alert when a starred favorite logs in.").withStyle(ChatFormatting.GRAY),
+            )
         }
 
         // Row 4: Extra Trigger Words (comma-separated nicknames alongside automatic IGN!)
@@ -4778,6 +6708,8 @@ class SkydreamsScreen(
             val rows = listOf(
                 "/stats Flat Bonuses" to flatStatus,
                 "Attribute Shards (/am)" to if (profile.shardsScanned) "Scanned (${profile.shardLevels.size}/$totalTrackedShards)" else "Flip through /am",
+                "Bestiary (/be)" to if (profile.bestiaryScanned) "Scanned (${profile.bestiaryTiers.size}/${MagicFindCatalog.BESTIARY_MOBS.size} mobs)" else "Open /be pages",
+                "Witch Stews (Alcina)" to if (profile.witchStewsScanned || profile.consumedWitchStews.isNotEmpty()) "Scanned (${profile.consumedWitchStews.size}/${MagicFindCatalog.WITCH_STEWS.size})" else "Open Year of the Witch",
                 "Island Beacon" to beaconState,
                 "Accessory Bag (/ab)" to if (profile.accessoriesScanned) "Scanned (${profile.obtainedAccessoryIds.size} IDs)" else "Flip through /ab",
                 "Pets / Pet Score" to if (profile.petsScanned) {
@@ -4808,6 +6740,7 @@ class SkydreamsScreen(
         graphics.text(font, refreshText, left + 7, btnY + 6, 0xFFFFFFFF.toInt(), false)
         clickRegions += ClickRegion(left, btnY, refreshW, 20, onClick = {
             MagicFindScanner.scanLiveState()
+            MiningScanner.scanLiveState()
             settingsFeedback = "✓ Live gear refreshed!"
             settingsFeedbackUntilMs = System.currentTimeMillis() + 3_000L
         })
@@ -4821,6 +6754,7 @@ class SkydreamsScreen(
         graphics.text(font, resetText, resetX + 7, btnY + 6, 0xFFFFD6D6.toInt(), false)
         clickRegions += ClickRegion(resetX, btnY, resetW, 20, onClick = {
             MagicFindProfile.resetCachedScans()
+            MiningProfile.resetCachedScans()
             settingsFeedback = "✓ Cached scans cleared!"
             settingsFeedbackUntilMs = System.currentTimeMillis() + 3_000L
         })
@@ -4856,14 +6790,21 @@ class SkydreamsScreen(
         mouseY: Int,
         onClick: () -> Unit,
     ) {
+        val isModern = SkydreamsConfig.data.uiStyle == UiStyle.MODERN
         val hovered = isInside(mouseX, mouseY, x, y, w, h)
         val bg = when {
             active -> 0xFF284366.toInt()
             hovered -> 0xFF212B3E.toInt()
             else -> 0xFF131822.toInt()
         }
-        graphics.fill(x, y, x + w, y + h, bg)
-        graphics.outline(x, y, w, h, if (active) resolveAccent(0xFF5CE1FF.toInt()) else 0xFF2E384E.toInt())
+        val border = if (active) resolveAccent(0xFF5CE1FF.toInt()) else 0xFF2E384E.toInt()
+        if (isModern) {
+            fillRounded(graphics, x, y, w, h, 2, bg)
+            outlineRounded(graphics, x, y, w, h, 2, border)
+        } else {
+            graphics.fill(x, y, x + w, y + h, bg)
+            graphics.outline(x, y, w, h, border)
+        }
         graphics.text(
             font,
             label,
@@ -5004,7 +6945,7 @@ class SkydreamsScreen(
             }
 
             // Start dragging scrollbar if clicked on the track
-            val scrollableTab = !showTutorialOverlay && (activeTab == MainTab.SOCIAL || activeTab == MainTab.TRACKING || activeTab == MainTab.MAGIC_FIND || activeTab == MainTab.UPGRADES)
+            val scrollableTab = !showTutorialOverlay && (activeTab == MainTab.SOCIAL || activeTab == MainTab.TRACKING || activeTab == MainTab.MAGIC_FIND || activeTab == MainTab.MINING || activeTab == MainTab.SLAYERS || activeTab == MainTab.UPGRADES)
             if (scrollableTab && maxScroll > 0 && scrollTrackHeight > 0 &&
                 mx >= scrollTrackX - 3 && mx <= scrollTrackX + 7 &&
                 my >= scrollTrackTop && my <= scrollTrackTop + scrollTrackHeight
@@ -5155,7 +7096,7 @@ class SkydreamsScreen(
             socialChatScrollOffset = (socialChatScrollOffset + (scrollY * 18.0).roundToInt()).coerceIn(0, socialChatMaxScroll)
             return true
         }
-        val scrollableTab = !showTutorialOverlay && (activeTab == MainTab.SOCIAL || activeTab == MainTab.TRACKING || activeTab == MainTab.MAGIC_FIND || activeTab == MainTab.UPGRADES)
+        val scrollableTab = !showTutorialOverlay && (activeTab == MainTab.SOCIAL || activeTab == MainTab.TRACKING || activeTab == MainTab.MAGIC_FIND || activeTab == MainTab.MINING || activeTab == MainTab.SLAYERS || activeTab == MainTab.UPGRADES)
         if (scrollableTab && maxScroll > 0) {
             val contentLeft = panelX + sidebarWidth
             if (mouseX >= contentLeft && mouseX <= panelX + panelWidth &&
