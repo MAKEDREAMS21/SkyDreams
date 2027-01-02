@@ -116,7 +116,6 @@ object DmToastHud {
         ) { graphics, _ ->
             if (System.currentTimeMillis() - lastScreenRenderMs > 80L) {
                 renderToasts(graphics)
-                renderHudBadge(graphics, mouseX = -1, mouseY = -1)
             }
         }
 
@@ -124,10 +123,7 @@ object DmToastHud {
         ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
             if (screen !is ChatScreen) return@register
 
-            ScreenEvents.afterExtract(screen).register { _, graphics, mouseX, mouseY, _ ->
-                if (SkydreamsConfig.data.dmBadgeEnabled) {
-                    renderHudBadge(graphics, mouseX, mouseY)
-                }
+            ScreenEvents.afterExtract(screen).register { _, graphics, _, _, _ ->
                 renderInScreen(graphics)
             }
 
@@ -136,7 +132,7 @@ object DmToastHud {
                 val mx = event.x()
                 val my = event.y()
 
-                // 1. Clicking a live slide-in popup jumps directly to that mention / DM tab!
+                // Clicking a live slide-in popup jumps directly to that mention / DM tab!
                 for (box in toastHitboxes) {
                     if (mx >= box.x && mx <= box.x + box.w && my >= box.y && my <= box.y + box.h) {
                         val t = box.toast
@@ -152,17 +148,6 @@ object DmToastHud {
                         }
                         return@register false
                     }
-                }
-
-                // 2. Standalone Speech Bubble HUD icon hitbox
-                if (!isBadgeVisibleNow()) return@register true
-                val client = Minecraft.getInstance()
-                val scale = clampedScale()
-                val size = badgePixelSize(scale)
-                val (bx, by) = resolveBadgePosition(client.window.guiScaledWidth, client.window.guiScaledHeight, scale)
-                if (mx >= bx && mx <= bx + size && my >= by && my <= by + size) {
-                    openLatestDmOrSocial()
-                    return@register false
                 }
                 true
             }

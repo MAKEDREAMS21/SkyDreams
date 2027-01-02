@@ -63,6 +63,9 @@ data class MagicFindProfileData(
     var godPotExpiresAtMs: Long = 0L,
     var centuryCakeExpiresAtMs: Long = 0L,
     var celestialMasonJarActive: Boolean = false,
+    // Minion Collection Timer (auto-updated whenever you click/open a Minion GUI)
+    var lastMinionCollectedAtMs: Long = 0L,
+    var lastMinionName: String = "",
 
     // Bestiary Magic Find (/be) — mobId -> scanned MF (+3 ✯ per tier), plus auto-learned (MAX!) caps
     var bestiaryScanned: Boolean = false,

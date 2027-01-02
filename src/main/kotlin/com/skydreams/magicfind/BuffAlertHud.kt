@@ -2,6 +2,7 @@ package com.skydreams.magicfind
 
 import com.skydreams.SkydreamsMod
 import com.skydreams.config.SkydreamsConfig
+import com.skydreams.minion.MinionTracker
 import com.skydreams.social.DmToastHud
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry
@@ -48,16 +49,25 @@ object BuffAlertHud {
     private var tickCounter = 0
     private val lastExpiryByBuff = mutableMapOf<String, Long>()
     private val lastRemainingByBuff = mutableMapOf<String, Long>()
+    private var alertedMinionDueAtMs: Long = 0L
+    private var worldJoinedAtMs: Long = 0L
 
     @Volatile
     private var activeBanner: AlertBanner? = null
 
     fun init() {
         ClientTickEvents.END_CLIENT_TICK.register { client ->
+            if (client.player == null) {
+                worldJoinedAtMs = 0L
+                return@register
+            }
+            if (worldJoinedAtMs == 0L) {
+                worldJoinedAtMs = System.currentTimeMillis()
+            }
             tickCounter++
             if (tickCounter % 20 != 0) return@register
-            if (client.player == null) return@register
             checkBuffMilestones()
+            checkMinionOverdue()
         }
 
         HudElementRegistry.addLast(
@@ -161,6 +171,44 @@ object BuffAlertHud {
         }
     }
 
+    private fun checkMinionOverdue() {
+        val cfg = SkydreamsConfig.data
+        if (!cfg.buffAlertsEnabled || !cfg.buffAlertMinions) return
+        val now = System.currentTimeMillis()
+        // Wait 5s after joining a world so the login reminder pops cleanly once HUD is settled
+        if (worldJoinedAtMs > 0L && now - worldJoinedAtMs < 5_000L) return
+
+        val dueAt = MinionTracker.dueAtMs()
+        if (dueAt <= 0L) return
+        if (now < dueAt) {
+            if (alertedMinionDueAtMs != 0L && alertedMinionDueAtMs != dueAt) {
+                alertedMinionDueAtMs = 0L
+            }
+            return
+        }
+        // Fire strictly once per overdue cycle (resets automatically once you click a Minion or raise alert hours!)
+        if (alertedMinionDueAtMs == dueAt) return
+        alertedMinionDueAtMs = dueAt
+
+        val elapsed = MinionTracker.elapsedSinceLastMs(now)
+        val elapsedStr = MinionTracker.formatDurationCompact(elapsed)
+        val msg = "Collect Minions! Not checked for $elapsedStr"
+
+        if (cfg.buffAlertTitleWarnings) {
+            activeBanner = AlertBanner(text = msg, urgent = false, createdAtMs = now)
+            DmToastHud.playConfiguredSound()
+
+            val client = Minecraft.getInstance()
+            client.execute {
+                client.gui.hud.chat.addClientSystemMessage(
+                    Component.literal("[${SkydreamsMod.MOD_NAME}] ")
+                        .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
+                        .append(Component.literal("⚠ $msg").withStyle(ChatFormatting.GOLD)),
+                )
+            }
+        }
+    }
+
     private fun fireMilestoneAlert(buffLabel: String, thresholdMs: Long, milestoneLabel: String) {
         val cfg = SkydreamsConfig.data
         val isExpired = thresholdMs <= 0L
@@ -237,7 +285,11 @@ object BuffAlertHud {
             return
         }
 
-        val missing = buffs.filter { it.knownMissing }.map { it.label }
+        val missing = buffs.filter { it.knownMissing }.map { it.label }.toMutableList()
+        if (cfg.buffAlertMinions && MinionTracker.isOverdue(now)) {
+            val elapsedStr = MinionTracker.formatDurationCompact(MinionTracker.elapsedSinceLastMs(now))
+            missing.add("Minions ($elapsedStr)")
+        }
         if (missing.isNotEmpty()) {
             val joined = if (missing.size <= 2) {
                 missing.joinToString(", ")

@@ -10,7 +10,7 @@ import java.nio.file.Path
 @Serializable
 enum class UiStyle(val label: String) {
     CLASSIC("Classic"),
-    MODERN("Modern"),
+    MODERN("Modern (Bento)"),
 }
 
 @Serializable
@@ -18,6 +18,13 @@ enum class UpdateStream(val label: String, val description: String) {
     FULL("Full", "Only notifies for full stable releases."),
     BETA("Beta", "Includes beta and pre-release updates."),
     NONE("None", "Disables automatic update checks."),
+}
+
+@Serializable
+enum class HitboxStyle(val label: String) {
+    OUTLINE("Lines Only"),
+    TRANSLUCENT("Translucent"),
+    SOLID("Solid"),
 }
 
 @Serializable
@@ -42,12 +49,14 @@ data class ConfigData(
     var buffAlertBeacon: Boolean = true,
     var buffAlertCookie: Boolean = true,
     var buffAlertGodPot: Boolean = true,
+    var buffAlertMinions: Boolean = true,
+    var minionAlertHours: Int = 48, // Default 48h (2 days) between minion collections
     var buffAlertShowMissingHud: Boolean = false,
     var buffAlertTitleWarnings: Boolean = true,
     var dmNotificationVolume: Int = 65, // 0..100 (%)
     var dmNotificationDurationSec: Int = 6, // 2..15 seconds
     var dmNotificationSound: String = "PLING", // Built-in preset or "custom:<file.wav>"
-    var dmBadgeEnabled: Boolean = true,
+    var dmBadgeEnabled: Boolean = false,
     var dmBadgeOnlyWhenUnread: Boolean = false,
     var dmBadgeX: Int = -1, // -1 = auto default position
     var dmBadgeY: Int = -1,
@@ -65,25 +74,65 @@ data class ConfigData(
     var sidebarMagicFindExpanded: Boolean = false,
     var sidebarMagicFindFishingExpanded: Boolean = false,
     var sidebarMiningExpanded: Boolean = false,
-    // Voidgloom Slayer HUD (Slayers tab)
+    var sidebarSlayersExpanded: Boolean = false,
+    // Slayers HUD & QOL (All 6 Slayers)
     var slayerBossHudEnabled: Boolean = true,
     var slayerProgressHudEnabled: Boolean = true,
     var slayerProgressOnlyWhenActiveQuest: Boolean = true,
+    var slayerProgressOnlyOnSlayerIsland: Boolean = true,
+    var slayerHudShowAvgTime: Boolean = true,
+    var slayerHudShowKillsToLevel: Boolean = true,
+    var slayerHudShowEta: Boolean = true,
+    var slayerShowShurikenStatus: Boolean = true,
+    var slayerDamageBreakdownBeta: Boolean = false,
+    var slayerMinibossAlertEnabled: Boolean = true,
+    var slayer3dBoxesEnabled: Boolean = true,
+    var slayerBoxStyle: HitboxStyle = HitboxStyle.TRANSLUCENT,
+    var slayerBoxFillOpacity: Int = 28, // 5..100 (%) fill opacity in Translucent mode
+    var slayerMinibossBoxColorRgb: Int = 0xFFD155, // Gold default for Miniboss 3D boxes
+    // Enderman (Voidgloom)
     var slayerYangGlyphAlertEnabled: Boolean = true,
     var slayerYangGlyphSoundEnabled: Boolean = false,
+    var slayerEmanGlyphBox: Boolean = true,
+    var slayerEmanNukekubiCounter: Boolean = true,
+    // Wolf (Reworked Sven T1–T5)
+    var slayerWolfPossessedBox: Boolean = true,
+    var slayerWolfExplosiveAlert: Boolean = true,
+    // Spider (Reworked Tarantula T1–T5)
+    var slayerSpiderEggBox: Boolean = true,
+    var slayerSpiderBatAlert: Boolean = true,
+    // Vampire (Riftstalker Bloodfiend T1–T5)
+    var slayerVampStakeAlert: Boolean = true,
+    var slayerVampImpelAlert: Boolean = true,
+    var slayerVampSpringSoundFix: Boolean = true,
+    var slayerVampIchorBox: Boolean = true,
+    // Blaze (Inferno Demonlord T1–T4)
+    var slayerBlazeAttunementBorder: Boolean = true,
+    var slayerBlazePillarAlert: Boolean = true,
+    // Zombie (Revenant / Atoned Horror T1–T5)
+    var slayerZombieTntAlert: Boolean = true,
+    // Post-kill chat & Aatrox
     var slayerKillTimeChatEnabled: Boolean = true,
     var slayerAatroxBonus: Boolean = false,
+    // HUD coordinates & scales
     var slayerBossHudX: Int = -1,
     var slayerBossHudY: Int = -1,
     var slayerBossHudScale: Float = 1.0f,
     var slayerProgressHudX: Int = -1,
     var slayerProgressHudY: Int = -1,
     var slayerProgressHudScale: Float = 1.0f,
+    // Weird / Weirder Tuba Countdown Timer HUD
+    var tubaTimerHudEnabled: Boolean = true,
+    var tubaTimerHudX: Int = -1,
+    var tubaTimerHudY: Int = -1,
+    var tubaTimerHudScale: Float = 1.0f,
     // Modern GUI customization (Settings -> GUI)
-    var backgroundOpacity: Int = 72, // 20..100 (%)
-    var backgroundColorRgb: Int = 0x0E1118, // Base RGB tint (default Midnight)
+    var backgroundOpacity: Int = 100, // 20..100 (%) — 100 = true 100% solid opaque
+    var backgroundColorRgb: Int = 0x1D1F23, // Base RGB tint (default Charcoal)
     var accentColorRgb: Int = 0, // 0 = Auto (follows active section color)
-    var dimBehindWindow: Boolean = false, // Off = crisp translucent HUD over world
+    var smoothFontEnabled: Boolean = true, // true = Smooth TTF font, false = Pixel Minecraft font
+    var blurBehindWindow: Boolean = true, // Soft Minecraft world blur behind Modern Bento menu
+    var dimBehindWindow: Boolean = false, // Optional dim behind window
     var showPercentages: Boolean = true, // Show right-aligned XX.X% on Modern bars
     var showCardIcons: Boolean = true, // Show SkyBlock item icons beside titles
     var modernColumns: Int = 3, // 2 or 3 columns in Modern HUD
@@ -130,9 +179,11 @@ object SkydreamsConfig {
     }
 
     fun resetGuiDefaults() {
-        data.backgroundOpacity = 72
-        data.backgroundColorRgb = 0x0E1118
+        data.backgroundOpacity = 100
+        data.backgroundColorRgb = 0x1D1F23
         data.accentColorRgb = 0
+        data.smoothFontEnabled = true
+        data.blurBehindWindow = true
         data.dimBehindWindow = false
         data.showPercentages = true
         data.showCardIcons = true

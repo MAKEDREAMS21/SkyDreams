@@ -244,6 +244,45 @@ object MiningProfile {
         }
     }
 
+    fun bestMiningPet(): ScannedMiningPet {
+        val candidates = mutableListOf<ScannedMiningPet>()
+        candidates.addAll(data.ownedMiningPets.values.filter { it.petType.isNotBlank() })
+        if (data.activeMiningPet.petType.isNotBlank()) {
+            candidates.add(data.activeMiningPet)
+        }
+        return candidates.maxWithOrNull(
+            compareBy<ScannedMiningPet>(
+                { miningPetPriority(it.petType) },
+                { miningPetRarityRank(it.rarity) },
+                { it.level },
+            ),
+        ) ?: ScannedMiningPet()
+    }
+
+    fun miningPetPriority(petType: String): Int = when (petType.uppercase()) {
+        "SCATHA" -> 100
+        "GLACITE_GOLEM" -> 80
+        "BAL" -> 70
+        "MOLE" -> 55
+        "GOBLIN" -> 45
+        "MITHRIL_GOLEM" -> 40
+        "ARMADILLO" -> 35
+        "SNAIL" -> 30
+        "SILVERFISH" -> 20
+        else -> 10
+    }
+
+    private fun miningPetRarityRank(rarity: String): Int = when (rarity.uppercase()) {
+        "DIVINE" -> 7
+        "MYTHIC" -> 6
+        "LEGENDARY" -> 5
+        "EPIC" -> 4
+        "RARE" -> 3
+        "UNCOMMON" -> 2
+        "COMMON" -> 1
+        else -> 0
+    }
+
     fun resetCachedScans() {
         data = MiningProfileData()
         live = LiveMiningSnapshot()

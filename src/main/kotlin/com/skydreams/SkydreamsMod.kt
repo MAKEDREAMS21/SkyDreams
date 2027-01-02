@@ -2,15 +2,19 @@ package com.skydreams
 
 import com.skydreams.command.SkydreamsCommand
 import com.skydreams.config.SkydreamsConfig
+import com.skydreams.hypixel.HypixelLocationTracker
 import com.skydreams.magicfind.BuffAlertHud
 import com.skydreams.magicfind.MagicFindProfile
 import com.skydreams.magicfind.MagicFindRepository
 import com.skydreams.magicfind.MagicFindScanner
 import com.skydreams.mining.MiningProfile
 import com.skydreams.mining.MiningScanner
+import com.skydreams.minion.MinionTracker
 import com.skydreams.slayer.SlayerHudRenderer
 import com.skydreams.slayer.SlayerProfile
-import com.skydreams.slayer.VoidgloomTracker
+import com.skydreams.slayer.SlayerTracker
+import com.skydreams.slayer.SlayerWorldRenderer
+import com.skydreams.slayer.TubaTimerTracker
 import com.skydreams.social.DmToastHud
 import com.skydreams.social.InGameChatManager
 import com.skydreams.social.SocialManager
@@ -28,6 +32,7 @@ object SkydreamsMod : ClientModInitializer {
 
     override fun onInitializeClient() {
         SkydreamsConfig.load()
+        HypixelLocationTracker.init()
         MagicFindRepository.init()
         TrackingRepository.init()
         MagicFindProfile.load()
@@ -35,8 +40,11 @@ object SkydreamsMod : ClientModInitializer {
         MiningProfile.load()
         MiningScanner.init()
         SlayerProfile.load()
-        VoidgloomTracker.init()
+        SlayerTracker.init()
+        SlayerWorldRenderer.init()
+        TubaTimerTracker.init()
         SlayerHudRenderer.init()
+        MinionTracker.init()
         BuffAlertHud.init()
         SocialManager.init()
         InGameChatManager.init()

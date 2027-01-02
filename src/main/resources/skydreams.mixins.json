@@ -5,10 +5,12 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "PlayerTabOverlayAccessor",
+    "BossHealthOverlayAccessor",
     "ChatComponentAccessor",
     "ChatScreenAccessor",
     "ChatComponentMixin",
-    "ChatScreenMixin"
+    "ChatScreenMixin",
+    "SoundManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

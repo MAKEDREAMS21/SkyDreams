@@ -1,9 +1,8 @@
 package com.skydreams.ui
 
 import com.skydreams.config.SkydreamsConfig
+import com.skydreams.slayer.CenterAlertBanner
 import com.skydreams.slayer.SlayerHudRenderer
-import com.skydreams.social.DmToastHud
-import com.skydreams.social.SocialManager
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.MouseButtonEvent
@@ -12,11 +11,10 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Unified SkyHanni-style drag & zoom HUD editor for ALL SkyDreams overlays:
- * - DM Speech Bubble Icon
- * - Voidgloom Boss HP & Phase Bar
- * - Enderman Kills-to-Next-Level Tracker
- * Open via `/sd gui`, `Settings -> Social -> Move`, or `Slayers -> Move & Resize HUDs`.
+ * Unified drag & zoom HUD editor for SkyDreams overlays:
+ * - Slayer Boss HP & Phase Bar (All 6 Slayers!)
+ * - Slayer Kills-to-Next-Level & Last-5 Avg Tracker
+ * - Weird / Weirder Tuba Countdown Timer Pill
  */
 class OverlayPositionScreen(
     private val parent: Screen? = null,
@@ -24,9 +22,9 @@ class OverlayPositionScreen(
 ) : Screen(Component.literal("SkyDreams GUI Editor")) {
     enum class Target(val label: String) {
         NONE("None"),
-        DM_BADGE("DM Icon"),
-        SLAYER_BOSS("Voidgloom Boss HUD"),
+        SLAYER_BOSS("Slayer Boss HUD"),
         SLAYER_PROGRESS("Kills-to-Level HUD"),
+        TUBA_TIMER("Tuba Timer HUD"),
     }
 
     private var dragging: Target = Target.NONE
@@ -34,31 +32,34 @@ class OverlayPositionScreen(
     private var dragOffsetX = 0
     private var dragOffsetY = 0
 
-    // 1. DM Speech Bubble
-    private var dmX = 0
-    private var dmY = 0
-    private var dmScale = 1.25f
-
-    // 2. Voidgloom Boss HP & Phase Bar
+    // 1. Slayer Boss HP & Phase Bar
     private var bossX = 0
     private var bossY = 0
     private var bossScale = 1.0f
 
-    // 3. Enderman Kills-to-Next-Level Tracker
+    // 2. Slayer Kills-to-Next-Level Tracker
     private var progX = 0
     private var progY = 0
     private var progScale = 1.0f
 
-    private var previewPhaseIdx = 0
+    // 3. Weird / Weirder Tuba Timer Pill
+    private var tubaX = 0
+    private var tubaY = 0
+    private var tubaScale = 1.0f
+
+    private var previewIdx = 0
+    private val previewNames = arrayOf(
+        "Eman Hits",
+        "Eman Lasers",
+        "Wolf T5",
+        "Spider T5",
+        "Blaze T4",
+        "Vamp T5",
+    )
 
     override fun init() {
         super.init()
         val cfg = SkydreamsConfig.data
-
-        dmScale = DmToastHud.clampedScale()
-        val (dx, dy) = DmToastHud.resolveBadgePosition(width, height, dmScale)
-        dmX = dx
-        dmY = dy
 
         bossScale = SlayerHudRenderer.clampedScale(cfg.slayerBossHudScale)
         val (bx, by) = SlayerHudRenderer.resolveBossPos(width, height, bossScale)
@@ -69,13 +70,14 @@ class OverlayPositionScreen(
         val (px, py) = SlayerHudRenderer.resolveProgressPos(width, height, progScale)
         progX = px
         progY = py
+
+        tubaScale = SlayerHudRenderer.clampedScale(cfg.tubaTimerHudScale)
+        val (tx, ty) = SlayerHudRenderer.resolveTubaPos(width, height, tubaScale)
+        tubaX = tx
+        tubaY = ty
     }
 
     private fun clampPositions() {
-        val dmSize = DmToastHud.badgePixelSize(dmScale)
-        dmX = dmX.coerceIn(6, (width - dmSize - 6).coerceAtLeast(6))
-        dmY = dmY.coerceIn(6, (height - dmSize - 6).coerceAtLeast(6))
-
         val bw = (SlayerHudRenderer.BOSS_BASE_W * bossScale).roundToInt()
         val bh = (SlayerHudRenderer.BOSS_BASE_H * bossScale).roundToInt()
         bossX = bossX.coerceIn(4, (width - bw - 4).coerceAtLeast(4))
@@ -85,6 +87,11 @@ class OverlayPositionScreen(
         val ph = (SlayerHudRenderer.PROG_BASE_H * progScale).roundToInt()
         progX = progX.coerceIn(4, (width - pw - 4).coerceAtLeast(4))
         progY = progY.coerceIn(4, (height - ph - 4).coerceAtLeast(4))
+
+        val tw = (SlayerHudRenderer.TUBA_BASE_W * tubaScale).roundToInt()
+        val th = (SlayerHudRenderer.TUBA_BASE_H * tubaScale).roundToInt()
+        tubaX = tubaX.coerceIn(4, (width - tw - 4).coerceAtLeast(4))
+        tubaY = tubaY.coerceIn(4, (height - th - 4).coerceAtLeast(4))
     }
 
     override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
@@ -95,8 +102,8 @@ class OverlayPositionScreen(
         graphics.fill(0, 0, width, height, 0x55000000)
 
         val selScale = when (selected) {
-            Target.DM_BADGE -> dmScale
             Target.SLAYER_PROGRESS -> progScale
+            Target.TUBA_TIMER -> tubaScale
             else -> bossScale
         }
         val scaleStr = String.format(Locale.US, "%.2fx", selScale)
@@ -110,28 +117,19 @@ class OverlayPositionScreen(
         graphics.text(font, title, (width - font.width(title)) / 2, by + 5, 0xFFFFFFFF.toInt(), true)
         graphics.text(font, sub, (width - font.width(sub)) / 2, by + 18, 0xFF98A6BE.toInt(), false)
 
-        // 1. DM Speech Bubble overlay
-        val dmSize = DmToastHud.badgePixelSize(dmScale)
-        DmToastHud.drawSpeechBubbleAt(
-            graphics = graphics,
-            x = dmX,
-            y = dmY,
-            scale = dmScale,
-            unreadCount = maxOf(3, SocialManager.totalUnreadAlerts()),
-            hovered = selected == Target.DM_BADGE,
-        )
-        graphics.outline(
-            dmX - 2,
-            dmY - 2,
-            dmSize + 4,
-            dmSize + 4,
-            if (selected == Target.DM_BADGE) 0xCCFFFF55.toInt() else 0x55FFFFFF,
-        )
-
-        // 2. Voidgloom Boss HP & Phase Bar
-        val sampleBoss = SlayerHudRenderer.sampleBossState(previewPhaseIdx)
+        // 1. Slayer Boss HP & Phase Bar
+        val sampleBoss = SlayerHudRenderer.sampleBossState(previewIdx)
         if (sampleBoss.yangGlyphRemainingSec > 0.0) {
-            SlayerHudRenderer.renderYangGlyphBanner(graphics, width, sampleBoss.yangGlyphRemainingSec, y = 48)
+            SlayerHudRenderer.renderCenterBanner(
+                graphics,
+                width,
+                CenterAlertBanner(
+                    text = String.format(Locale.US, "⚠ YANG GLYPH — STAND ON BEACON! (%.1fs)", sampleBoss.yangGlyphRemainingSec),
+                    borderColor = 0xFFFF5F5F.toInt(),
+                    textColor = 0xFFFFA0A0.toInt(),
+                ),
+                y = 48,
+            )
         }
         SlayerHudRenderer.renderBossHudAt(graphics, bossX, bossY, bossScale, sampleBoss)
         val bw = (SlayerHudRenderer.BOSS_BASE_W * bossScale).roundToInt()
@@ -144,7 +142,7 @@ class OverlayPositionScreen(
             if (selected == Target.SLAYER_BOSS) 0xCCFFFF55.toInt() else 0x55FFFFFF,
         )
 
-        // 3. Enderman Kills-to-Next-Level Tracker
+        // 2. Slayer Kills-to-Next-Level Tracker
         SlayerHudRenderer.renderProgressHudAt(graphics, progX, progY, progScale, previewOverride = true)
         val pw = (SlayerHudRenderer.PROG_BASE_W * progScale).roundToInt()
         val ph = (SlayerHudRenderer.PROG_BASE_H * progScale).roundToInt()
@@ -156,10 +154,21 @@ class OverlayPositionScreen(
             if (selected == Target.SLAYER_PROGRESS) 0xCCFFFF55.toInt() else 0x55FFFFFF,
         )
 
-        // Bottom controls: [ - ] [ + ]   [ Boss Preview: ... ]   [ Reset All ]   [ Save & Close ]
+        // 3. Weird / Weirder Tuba Countdown Timer Pill
+        SlayerHudRenderer.renderTubaTimerAt(graphics, tubaX, tubaY, tubaScale, previewOverride = true)
+        val tw = (SlayerHudRenderer.TUBA_BASE_W * tubaScale).roundToInt()
+        val th = (SlayerHudRenderer.TUBA_BASE_H * tubaScale).roundToInt()
+        graphics.outline(
+            tubaX - 2,
+            tubaY - 2,
+            tw + 4,
+            th + 4,
+            if (selected == Target.TUBA_TIMER) 0xCCFFFF55.toInt() else 0x55FFFFFF,
+        )
+
+        // Bottom controls
         val btnY = height - 32
-        val phaseNames = arrayOf("Hitshield", "Damage", "Lasers+Glyph")
-        val phaseLabel = "Boss: ${phaseNames[previewPhaseIdx % 3]}"
+        val phaseLabel = "Preview: ${previewNames[previewIdx % previewNames.size]}"
         val resetLabel = "Reset All"
         val saveLabel = if (parent != null) "Save & Back" else "Save & Close"
 
@@ -202,6 +211,11 @@ class OverlayPositionScreen(
     }
 
     private fun hitTarget(mx: Int, my: Int): Target {
+        val tw = (SlayerHudRenderer.TUBA_BASE_W * tubaScale).roundToInt()
+        val th = (SlayerHudRenderer.TUBA_BASE_H * tubaScale).roundToInt()
+        if (mx in (tubaX - 2)..(tubaX + tw + 2) && my in (tubaY - 2)..(tubaY + th + 2)) {
+            return Target.TUBA_TIMER
+        }
         val bw = (SlayerHudRenderer.BOSS_BASE_W * bossScale).roundToInt()
         val bh = (SlayerHudRenderer.BOSS_BASE_H * bossScale).roundToInt()
         if (mx in (bossX - 2)..(bossX + bw + 2) && my in (bossY - 2)..(bossY + bh + 2)) {
@@ -211,10 +225,6 @@ class OverlayPositionScreen(
         val ph = (SlayerHudRenderer.PROG_BASE_H * progScale).roundToInt()
         if (mx in (progX - 2)..(progX + pw + 2) && my in (progY - 2)..(progY + ph + 2)) {
             return Target.SLAYER_PROGRESS
-        }
-        val dmSize = DmToastHud.badgePixelSize(dmScale)
-        if (mx in (dmX - 4)..(dmX + dmSize + 4) && my in (dmY - 4)..(dmY + dmSize + 4)) {
-            return Target.DM_BADGE
         }
         return Target.NONE
     }
@@ -229,10 +239,6 @@ class OverlayPositionScreen(
                 dragging = hit
                 selected = hit
                 when (hit) {
-                    Target.DM_BADGE -> {
-                        dragOffsetX = mx - dmX
-                        dragOffsetY = my - dmY
-                    }
                     Target.SLAYER_BOSS -> {
                         dragOffsetX = mx - bossX
                         dragOffsetY = my - bossY
@@ -241,15 +247,17 @@ class OverlayPositionScreen(
                         dragOffsetX = mx - progX
                         dragOffsetY = my - progY
                     }
+                    Target.TUBA_TIMER -> {
+                        dragOffsetX = mx - tubaX
+                        dragOffsetY = my - tubaY
+                    }
                     Target.NONE -> Unit
                 }
                 return true
             }
 
-            // Bottom buttons
             val btnY = height - 32
-            val phaseNames = arrayOf("Hitshield", "Damage", "Lasers+Glyph")
-            val phaseLabel = "Boss: ${phaseNames[previewPhaseIdx % 3]}"
+            val phaseLabel = "Preview: ${previewNames[previewIdx % previewNames.size]}"
             val resetLabel = "Reset All"
             val saveLabel = if (parent != null) "Save & Back" else "Save & Close"
 
@@ -272,7 +280,7 @@ class OverlayPositionScreen(
             }
             cx += plusW + 8
             if (mx in cx until (cx + phaseW) && my in btnY until (btnY + 20)) {
-                previewPhaseIdx = (previewPhaseIdx + 1) % 3
+                previewIdx = (previewIdx + 1) % previewNames.size
                 return true
             }
             cx += phaseW + 8
@@ -291,8 +299,8 @@ class OverlayPositionScreen(
 
     private fun adjustScale(target: Target, delta: Float) {
         when (target) {
-            Target.DM_BADGE -> dmScale = DmToastHud.clampedScale(dmScale + delta)
             Target.SLAYER_PROGRESS -> progScale = SlayerHudRenderer.clampedScale(progScale + delta)
+            Target.TUBA_TIMER -> tubaScale = SlayerHudRenderer.clampedScale(tubaScale + delta)
             else -> bossScale = SlayerHudRenderer.clampedScale(bossScale + delta)
         }
         clampPositions()
@@ -301,29 +309,29 @@ class OverlayPositionScreen(
 
     private fun resetAll() {
         val cfg = SkydreamsConfig.data
-        dmScale = 1.25f
         bossScale = 1.0f
         progScale = 1.0f
-        cfg.dmBadgeX = -1
-        cfg.dmBadgeY = -1
-        cfg.dmBadgeScale = dmScale
+        tubaScale = 1.0f
         cfg.slayerBossHudX = -1
         cfg.slayerBossHudY = -1
         cfg.slayerBossHudScale = bossScale
         cfg.slayerProgressHudX = -1
         cfg.slayerProgressHudY = -1
         cfg.slayerProgressHudScale = progScale
+        cfg.tubaTimerHudX = -1
+        cfg.tubaTimerHudY = -1
+        cfg.tubaTimerHudScale = tubaScale
         SkydreamsConfig.save()
 
-        val (dx, dy) = DmToastHud.resolveBadgePosition(width, height, dmScale)
-        dmX = dx
-        dmY = dy
         val (bx, by) = SlayerHudRenderer.resolveBossPos(width, height, bossScale)
         bossX = bx
         bossY = by
         val (px, py) = SlayerHudRenderer.resolveProgressPos(width, height, progScale)
         progX = px
         progY = py
+        val (tx, ty) = SlayerHudRenderer.resolveTubaPos(width, height, tubaScale)
+        tubaX = tx
+        tubaY = ty
     }
 
     override fun mouseDragged(event: MouseButtonEvent, dragX: Double, dragY: Double): Boolean {
@@ -331,10 +339,6 @@ class OverlayPositionScreen(
             val mx = event.x().toInt()
             val my = event.y().toInt()
             when (dragging) {
-                Target.DM_BADGE -> {
-                    dmX = mx - dragOffsetX
-                    dmY = my - dragOffsetY
-                }
                 Target.SLAYER_BOSS -> {
                     bossX = mx - dragOffsetX
                     bossY = my - dragOffsetY
@@ -342,6 +346,10 @@ class OverlayPositionScreen(
                 Target.SLAYER_PROGRESS -> {
                     progX = mx - dragOffsetX
                     progY = my - dragOffsetY
+                }
+                Target.TUBA_TIMER -> {
+                    tubaX = mx - dragOffsetX
+                    tubaY = my - dragOffsetY
                 }
                 Target.NONE -> Unit
             }
@@ -378,15 +386,15 @@ class OverlayPositionScreen(
 
     private fun saveConfig() {
         val cfg = SkydreamsConfig.data
-        cfg.dmBadgeX = dmX
-        cfg.dmBadgeY = dmY
-        cfg.dmBadgeScale = dmScale
         cfg.slayerBossHudX = bossX
         cfg.slayerBossHudY = bossY
         cfg.slayerBossHudScale = bossScale
         cfg.slayerProgressHudX = progX
         cfg.slayerProgressHudY = progY
         cfg.slayerProgressHudScale = progScale
+        cfg.tubaTimerHudX = tubaX
+        cfg.tubaTimerHudY = tubaY
+        cfg.tubaTimerHudScale = tubaScale
         SkydreamsConfig.save()
     }
 

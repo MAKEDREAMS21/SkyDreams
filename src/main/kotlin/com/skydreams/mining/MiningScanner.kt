@@ -63,12 +63,13 @@ object MiningScanner {
 
             ScreenEvents.beforeTick(screen).register { openScreen ->
                 ticks++
-                if (ticks % 8 != 0) return@register
-                if (openScreen is AbstractContainerScreen<*>) {
-                    val sig = computeContainerSignature(openScreen)
-                    if (sig != 0 && sig != lastSignature) {
-                        lastSignature = sig
-                        scanContainer(openScreen)
+                if (ticks == 3 || ticks % 6 == 0) {
+                    if (openScreen is AbstractContainerScreen<*>) {
+                        val sig = computeContainerSignature(openScreen)
+                        if (sig != 0 && sig != lastSignature) {
+                            lastSignature = sig
+                            scanContainer(openScreen)
+                        }
                     }
                 }
             }
@@ -210,13 +211,18 @@ object MiningScanner {
                         displayName = activePetRaw
                         level = maxOf(level, lvl)
                     }
-                    if (profile.activeMiningPet != updated) {
-                        profile.activeMiningPet = updated
+                    if (profile.ownedMiningPets[petType] != updated) {
+                        profile.ownedMiningPets[petType] = updated
                         changed = true
                     }
                     break
                 }
             }
+        }
+        val bestPet = MiningProfile.bestMiningPet()
+        if (bestPet.petType.isNotBlank() && profile.activeMiningPet != bestPet) {
+            profile.activeMiningPet = bestPet
+            changed = true
         }
 
         if (changed) {
@@ -244,8 +250,7 @@ object MiningScanner {
         ) {
             return false
         }
-        return "your equipment" in lower ||
-            "equipment and stats" in lower ||
+        return "equipment" in lower ||
             "skyblock menu" in lower ||
             "your skyblock profile" in lower ||
             "skyblock stats" in lower ||
@@ -306,7 +311,7 @@ object MiningScanner {
         var changed = false
 
         when {
-            "your equipment" in lower || "equipment and stats" in lower -> {
+            "equipment" in lower -> {
                 if (scanEquipmentMenu(stacks, profile)) changed = true
             }
             "skyblock menu" in lower || "your skyblock profile" in lower || "skyblock stats" in lower ||
@@ -410,8 +415,8 @@ object MiningScanner {
 
             if (profile.ownedItemIds.add(sbId)) changed = true
 
-            // Keep mining equipment in the Mining loadout card (and always remember its stats)
-            if (isMiningEquipment(sbId, name)) {
+            // Keep mining equipment in the Mining loadout card (including any piece granting Mining stats or Glistening/Royal!)
+            if (isMiningEquipment(sbId, name, lore)) {
                 val piece = ScannedEquipmentPiece(
                     slot = slotType,
                     skyblockId = sbId,
@@ -520,18 +525,12 @@ object MiningScanner {
             }
 
             MagicFindIcons.capture("mining_pet_${petType.lowercase()}", stack)
-
-            // If this pet is currently active (summoned) or we have no active mining pet yet, update card
-            val isEquipped = lore.any { it.contains("Click to despawn", true) }
-            if (isEquipped || profile.activeMiningPet.petType.isBlank() ||
-                (profile.activeMiningPet.petType == petType && profile.activeMiningPet != scanned)
-            ) {
-                if (profile.activeMiningPet != scanned) {
-                    profile.activeMiningPet = scanned
-                    MagicFindIcons.capture("mining_pet_active", stack)
-                    changed = true
-                }
-            }
+        }
+        // Always display the best stat Mining Pet on the PET card (Scatha #1 -> Glacite Golem -> Bal -> ...)
+        val bestPet = MiningProfile.bestMiningPet()
+        if (bestPet.petType.isNotBlank() && profile.activeMiningPet != bestPet) {
+            profile.activeMiningPet = bestPet
+            changed = true
         }
         return changed
     }
@@ -701,6 +700,29 @@ object MiningScanner {
             }
         }
 
+        // Also catch Mining Equipment sitting in inventory, backpacks, or ender chest
+        val eqSlot = detectEquipmentSlot(sbId, name, lore)
+        if (eqSlot != null && isMiningEquipment(sbId, name, lore)) {
+            val piece = ScannedEquipmentPiece(
+                slot = eqSlot,
+                skyblockId = sbId,
+                displayName = name,
+                rarity = extractRarity(lore).orEmpty(),
+                recombobulated = isRecombobulated(stack),
+                reforge = getReforge(stack),
+                powderCoated = isPowderCoated(stack),
+                gemstones = extractGemstones(stack),
+            )
+            val prev = profile.equipmentPieces[eqSlot]
+            if (prev == null || equipmentTierRank(sbId) >= equipmentTierRank(prev.skyblockId)) {
+                if (prev != piece) {
+                    profile.equipmentPieces[eqSlot] = piece
+                    changed = true
+                }
+                MagicFindIcons.capture("mining_eq_${eqSlot.lowercase()}", stack)
+            }
+        }
+
         // Also catch Power Accessory if sitting in inventory
         if (sbId == "ARTIFACT_OF_POWER" || sbId == "RELIC_OF_POWER") {
             val scanned = ScannedPowerAccessory(
@@ -825,13 +847,39 @@ object MiningScanner {
         }
     }
 
-    private fun isMiningEquipment(sbId: String, name: String): Boolean {
+    private fun isMiningEquipment(sbId: String, name: String, lore: List<String> = emptyList()): Boolean {
         val u = sbId.uppercase()
-        return u == "PENDANT_OF_DIVAN" || u == "SAPPHIRE_CLOAK" || u == "JADE_BELT" ||
+        if (u == "PENDANT_OF_DIVAN" || u == "SAPPHIRE_CLOAK" || u == "JADE_BELT" ||
             u == "DWARVEN_HANDWARMERS" || u.startsWith("TITANIUM_") || u.startsWith("MITHRIL_") ||
-            u.startsWith("ANCIENT_CLOAK") || u.contains("DWARVEN") || u.contains("MINING") ||
+            u.startsWith("ANCIENT_CLOAK") || u.startsWith("GLACITE_") || u.startsWith("UMBER_") ||
+            u.startsWith("TUNGSTEN_") || u.startsWith("AMBER_") || u.contains("DWARVEN") ||
+            u.contains("MINING") || u.contains("DIVAN") ||
             name.contains("Divan", true) || name.contains("Titanium", true) || name.contains("Mithril", true) ||
-            name.contains("Handwarmers", true) || name.contains("Jade Belt", true) || name.contains("Sapphire Cloak", true)
+            name.contains("Handwarmers", true) || name.contains("Jade Belt", true) ||
+            name.contains("Sapphire Cloak", true) || name.contains("Amber Necklace", true) ||
+            name.contains("Glacite", true) || name.contains("Umber", true) || name.contains("Tungsten", true)
+        ) {
+            return true
+        }
+        return lore.any { line ->
+            line.contains("Mining Fortune:", ignoreCase = true) ||
+                line.contains("Mining Speed:", ignoreCase = true) ||
+                line.contains("Pristine:", ignoreCase = true) ||
+                line.contains("Glistening Bonus", ignoreCase = true) ||
+                line.contains("Royal Bonus", ignoreCase = true)
+        }
+    }
+
+    private fun equipmentTierRank(sbId: String): Int {
+        val u = sbId.uppercase()
+        return when {
+            u == "PENDANT_OF_DIVAN" || u == "DWARVEN_HANDWARMERS" || u == "JADE_BELT" || u == "SAPPHIRE_CLOAK" -> 50
+            u.startsWith("TITANIUM_") -> 40
+            u.startsWith("GLACITE_") || u.startsWith("UMBER_") || u.startsWith("TUNGSTEN_") -> 35
+            u.startsWith("ANCIENT_CLOAK") || u.startsWith("AMBER_") -> 30
+            u.startsWith("MITHRIL_") -> 20
+            else -> 10
+        }
     }
 
     private fun detectEquipmentSlot(sbId: String, name: String, lore: List<String>): String? {
